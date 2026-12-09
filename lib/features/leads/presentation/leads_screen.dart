@@ -19,7 +19,10 @@ class LeadsScreen extends ConsumerWidget {
                 value: l.status,
                 items: [for (final s in LeadStatus.values) DropdownMenuItem(value: s, child: Text(s.name))],
                 onChanged: (s) async {
-                  await ref.read(apiProvider).updateLeadStatus(l.id, s!);
+                  final api = ref.read(apiProvider);
+                  final updated = await api.updateLeadStatus(l.id, s!);
+                  // Phase 2: a confirmed lead creates or links a guest profile by phone.
+                  if (s == LeadStatus.confirmed) await api.upsertGuestFromLead(updated);
                   ref.invalidate(leadsProvider);
                 },
               ),

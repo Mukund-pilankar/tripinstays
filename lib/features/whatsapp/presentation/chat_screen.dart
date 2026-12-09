@@ -1,0 +1,51 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/api/api_service.dart';
+import 'wa_providers.dart';
+
+class ChatScreen extends ConsumerStatefulWidget {
+  final String conversationId;
+  const ChatScreen({super.key, required this.conversationId});
+  @override
+  ConsumerState<ChatScreen> createState() => _S();
+}
+
+class _S extends ConsumerState<ChatScreen> {
+  final ctrl = TextEditingController();
+  @override
+  Widget build(BuildContext context) {
+    final c = ref.watch(conversationsProvider).valueOrNull?.where((c) => c.id == widget.conversationId).firstOrNull;
+    if (c == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final open = c.windowOpen(DateTime.now());
+    return Scaffold(
+      appBar: AppBar(title: Text(c.guestName)),
+      body: Column(children: [
+        MaterialBanner(
+          content: Text(open ? '24-hour window open: free-form replies allowed' : 'Window closed: only approved templates can be sent'),
+          leading: Icon(open ? Icons.lock_open : Icons.lock_clock),
+          actions: const [SizedBox.shrink()],
+        ),
+        Expanded(
+          child: ListView(children: [
+            for (final m in c.messages)
+              Align(
+                alignment: m.outgoing ? Alignment.centerRight : Alignment.centerLeft,
+                child: Card(child: Padding(padding: const EdgeInsets.all(10), child: Text(m.text))),
+              ),
+          ]),
+        ),
+        Row(children: [
+          Expanded(child: TextField(controller: ctrl, enabled: open, decoration: const InputDecoration(hintText: 'Message', contentPadding: EdgeInsets.all(12)))),
+          IconButton(
+            icon: const Icon(Icons.send),
+            onPressed: !open ? null : () async {
+              await ref.read(apiProvider).sendText(c.id, ctrl.text);
+              ctrl.clear();
+              ref.invalidate(conversationsProvider);
+            },
+          ),
+        ]),
+      ]),
+    );
+  }
+}

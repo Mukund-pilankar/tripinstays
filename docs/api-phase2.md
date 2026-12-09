@@ -101,3 +101,8 @@ Add-ons, food, in-stay orders and deposit refunds are requests and records. The 
 - `POST /payouts` `{propertyId, payee, role: caretaker|cook|cleaner|manager|other, amount, date, paid?, note}`; `POST /payouts/{id}/paid`
 - `GET /reports/pnl?month=YYYY-MM&propertyId=` → `{revenue, expenses, payouts, profit, byCategory}` (revenue = recorded booking totals; payouts count when marked paid)
 - `GET /reports/expenses.csv`
+
+## Operations
+- `GET /tasks` (staff see only tasks for their properties assigned to them or unassigned), `POST /tasks` `{propertyId, kind: housekeeping|maintenance|staff, title, priority, assignee, due, checklist: [label], cost?}`, `PATCH /tasks/{id}` `{toggle: index | status}`
+- Check-out automatically creates one turnover housekeeping task (8-item checklist) due before the next check-in, or 4 hours later.
+- A finished maintenance task with a cost is recorded once as a maintenance expense.

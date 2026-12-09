@@ -1,0 +1,12 @@
+{
+  "name": "tripinstays-backend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "TripInStays Phase 2 API, WhatsApp layer, jobs and public guest pages. No guest payments, no commission.",
+  "engines": { "node": ">=22.13" },
+  "scripts": {
+    "start": "node src/server.js",
+    "test": "node --test --test-force-exit test/*.test.js"
+  }
+}

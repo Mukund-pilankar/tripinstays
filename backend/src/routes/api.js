@@ -381,3 +381,17 @@ A('PUT', '/stock/:id', roles('owner', 'manager'), (req, res, { db }) => {
 });
 A('GET', '/kitchen/prep', (req, res, { db }) => send(res, 200, db.prepare(`SELECT item, SUM(qty) AS qty FROM orders o JOIN bookings b ON b.id = o.booking_id
   WHERE b.owner_id = ? AND o.status = 'accepted' GROUP BY item`).all(req.owner.id)));
+
+// ---------- trust and growth ----------
+A('GET', '/growth/sources', (req, res, { db }) => send(res, 200, db.prepare(`SELECT source, COUNT(*) AS leads, SUM(status = 'confirmed') AS confirmed,
+  ROUND(1.0 * SUM(status = 'confirmed') / COUNT(*), 3) AS conversion FROM leads WHERE owner_id = ? GROUP BY source ORDER BY conversion DESC`).all(req.owner.id)));
+A('GET', '/growth/listing/:pid', (req, res, { db }) => {
+  const p = propertyAccess(db, req, req.params.pid);
+  const prof = json(p.profile_json);
+  const ver = db.prepare(`SELECT COUNT(*) n FROM verification_queue WHERE owner_id = ? AND status = 'verified'`).get(req.owner.id).n;
+  const reviews = db.prepare('SELECT COUNT(*) n FROM reviews WHERE property_id = ?').get(p.id).n;
+  const parts = [['photos', 20, (prof.photos ?? []).length >= 15], ['video', 15, (prof.videos ?? []).length > 0], ['price', 15, !!prof['price-breakdown']],
+    ['policies', 10, !!prof.policies], ['location', 10, !!prof.location], ['guidebook', 10, !!prof.guidebook], ['verified', 10, ver >= 2], ['reviews', 10, reviews >= 5]];
+  const score = Math.round((parts.filter((x) => x[2]).reduce((a, x) => a + x[1], 0) * 100) / parts.reduce((a, x) => a + x[1], 0));
+  send(res, 200, { score, missing: parts.filter((x) => !x[2]).map((x) => x[0]) });
+});

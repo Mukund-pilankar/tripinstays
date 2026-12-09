@@ -3,19 +3,28 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_service.dart';
 import '../domain/lead.dart';
 import 'package:go_router/go_router.dart';
+import '../../experience/domain/experience.dart';
+import '../../guests/domain/guest.dart';
+import '../../phase2_providers.dart';
 import 'leads_providers.dart';
 
 class LeadsScreen extends ConsumerWidget {
   const LeadsScreen({super.key});
   @override
-  Widget build(BuildContext context, WidgetRef ref) => ref.watch(leadsProvider).when(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final guests = ref.watch(guestsProvider).valueOrNull ?? [];
+    String? flag(Lead l) {
+      final g = guests.where((g) => g.phone == normalizePhone(l.phone)).firstOrNull;
+      return g == null ? null : repeatFlag(g.lifetimeStays, g.lastStay);
+    }
+    return ref.watch(leadsProvider).when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (leads) => ListView(children: [
           for (final l in leads)
             ListTile(
               title: Text(l.name),
-              subtitle: Text('${l.source.name} · ${l.guests} guests'),
+              subtitle: Text('${l.source.name} · ${l.guests} guests${flag(l) == null ? '' : ' · ${flag(l)}'}'),
               onLongPress: () => context.push('/bookings/new?leadId=${l.id}'), // one-tap booking from lead
               trailing: DropdownButton<LeadStatus>(
                 value: l.status,
@@ -31,4 +40,5 @@ class LeadsScreen extends ConsumerWidget {
             ),
         ]),
       );
+  }
 }

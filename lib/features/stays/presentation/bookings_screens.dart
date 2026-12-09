@@ -187,6 +187,7 @@ class BookingDetailScreen extends ConsumerWidget {
         Wrap(spacing: 8, children: [
           ActionChip(avatar: const Icon(Icons.picture_as_pdf), label: const Text('Confirmation'), onPressed: () => doc('confirmation')),
           ActionChip(avatar: const Icon(Icons.receipt_long), label: const Text('Invoice'), onPressed: () => doc('invoice')),
+          if (b.securityDeposit > 0) ActionChip(avatar: const Icon(Icons.savings), label: const Text('Deposit refund'), onPressed: () => context.push('/deposit/${b.id}')),
           if (b.status == BookingStatus.cancelled) ActionChip(label: const Text('Credit note'), onPressed: () => doc('invoice', creditNote: true)),
         ]),
         const Divider(),

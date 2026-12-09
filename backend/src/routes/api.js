@@ -251,7 +251,22 @@ A('GET', '/orders', (req, res, { db }) => send(res, 200, db.prepare('SELECT o.* 
 A('PATCH', '/orders/:id', (req, res, { db }) => {
   const o = db.prepare('SELECT o.* FROM orders o JOIN bookings b ON b.id = o.booking_id WHERE o.id = ? AND b.owner_id = ?').get(req.params.id, req.owner.id);
   if (!o) throw new HttpError(404, 'not_found');
+  // Accepting reserves stock for countable add-ons; declining after acceptance releases it.
+  if (o.stock_id && req.body.status !== o.status) {
+    const s = db.prepare('SELECT * FROM stock WHERE id = ?').get(o.stock_id);
+    if (s && req.body.status === 'accepted') {
+      if (s.qty < o.qty) throw new HttpError(409, 'out_of_stock');
+      db.prepare('UPDATE stock SET qty = qty - ? WHERE id = ?').run(o.qty, s.id);
+    }
+    if (s && o.status === 'accepted' && req.body.status === 'declined') db.prepare('UPDATE stock SET qty = qty + ? WHERE id = ?').run(o.qty, s.id);
+  }
   db.prepare('UPDATE orders SET status = ? WHERE id = ?').run(req.body.status, o.id);
+  // Accepted items go on the booking's extra charges (a record; guest pays at property).
+  if (req.body.status === 'accepted' && o.status !== 'accepted') {
+    const b = db.prepare('SELECT data_json FROM bookings WHERE id = ?').get(o.booking_id);
+    const d = json(b.data_json);
+    db.prepare('UPDATE bookings SET data_json = ? WHERE id = ?').run(JSON.stringify({ ...d, total: (d.total ?? 0) + o.qty * o.price, extras: [...(d.extras ?? []), { item: o.item, qty: o.qty, price: o.price }] }), o.booking_id);
+  }
   send(res, 200, { ...o, status: req.body.status });
 });
 A('GET', '/reviews', (req, res, { db }) => send(res, 200, db.prepare('SELECT r.* FROM reviews r JOIN properties p ON p.id = r.property_id WHERE p.owner_id = ?').all(req.owner.id)));
@@ -355,3 +370,14 @@ A('PATCH', '/tasks/:id', (req, res, { db }) => {
   }
   send(res, 200, { ...t, status, checklist: list });
 });
+
+// ---------- food and extras ----------
+A('GET', '/stock', (req, res, { db }) => send(res, 200, db.prepare('SELECT *, qty <= low_at AS low FROM stock WHERE owner_id = ?').all(req.owner.id)));
+A('PUT', '/stock/:id', roles('owner', 'manager'), (req, res, { db }) => {
+  need(req.body, 'propertyId', 'name', 'qty');
+  propertyAccess(db, req, req.body.propertyId);
+  db.prepare('INSERT OR REPLACE INTO stock (id, owner_id, property_id, name, qty, low_at) VALUES (?,?,?,?,?,?)').run(req.params.id, req.owner.id, req.body.propertyId, req.body.name, Math.max(0, Number(req.body.qty)), req.body.lowAt ?? 2);
+  send(res, 200, { ok: true });
+});
+A('GET', '/kitchen/prep', (req, res, { db }) => send(res, 200, db.prepare(`SELECT item, SUM(qty) AS qty FROM orders o JOIN bookings b ON b.id = o.booking_id
+  WHERE b.owner_id = ? AND o.status = 'accepted' GROUP BY item`).all(req.owner.id)));

@@ -17,6 +17,7 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.receipt_long, 'Invoices', '/invoices'),
   MoreItem(Icons.near_me, 'Pre-arrival messages', '/pre-arrival'),
   MoreItem(Icons.cleaning_services, 'Operations and tasks', '/operations'),
+  MoreItem(Icons.restaurant_menu, 'Food, kitchen and stock', '/food'),
   MoreItem(Icons.account_balance, 'Money and profit', '/money'),
   MoreItem(Icons.badge, 'Staff payouts', '/payouts'),
   MoreItem(Icons.price_check, 'Price breakdown', '/listing/price'),

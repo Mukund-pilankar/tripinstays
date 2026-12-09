@@ -32,7 +32,7 @@ pub.on('GET', '/g/:token', (req, res, { db }) => {
 <div class="card"><b>Guidebook</b><br>Wi-Fi: ${h(gb.wifiName)} / ${h(gb.wifiPassword)}<br>${h(gb.houseRules)}<br>Check-out: ${h(gb.checkoutSteps)}</div>
 <div class="card"><b>Emergency</b><br>${Object.entries(gb.emergency ?? {}).map(([k, v]) => `${h(k)}: ${h(v)}`).join('<br>')}</div>
 <div class="card"><b>Order add-ons or food</b> <small>(request only, pay at property)</small>
-<form method="post" action="/g/${h(req.params.token)}/orders"><select name="item">${cat.map((c) => `<option value="${h(c.id)}">${h(c.name)} · ₹${h(c.priceInr)}</option>`).join('')}</select>
+<form method="post" action="/g/${h(req.params.token)}/orders"><select name="item">${cat.filter((c) => c.available !== false).map((c) => `<option value="${h(c.id)}">${h(c.name)} · ₹${h(c.priceInr)}</option>`).join('')}</select>
 <input name="qty" type="number" min="1" value="1"><button>Send request</button></form></div>`));
 });
 
@@ -41,8 +41,9 @@ pub.on('POST', '/g/:token/orders', (req, res, { db }) => {
   const f = new URLSearchParams(req.raw.toString());
   const item = (prof.catalog ?? []).find((c) => c.id === f.get('item'));
   if (!item) throw new HttpError(422, 'unknown_item');
-  db.prepare('INSERT INTO orders (id, booking_id, item, qty, price, in_stay) VALUES (?,?,?,?,?,?)')
-    .run(id('o'), b.id, item.name, Math.max(1, Number(f.get('qty')) || 1), item.priceInr, b.status === 'checkedIn' ? 1 : 0);
+  if (item.available === false) throw new HttpError(409, 'unavailable');
+  db.prepare('INSERT INTO orders (id, booking_id, item, stock_id, qty, price, in_stay) VALUES (?,?,?,?,?,?,?)')
+    .run(id('o'), b.id, item.name, item.stockId ?? null, Math.max(1, Number(f.get('qty')) || 1), item.priceInr, b.status === 'checkedIn' ? 1 : 0);
   html(res, page('Request sent', '<h1>Request sent</h1><p>The owner will confirm shortly. Pay at the property.</p>'));
 });
 

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS automations (id TEXT PRIMARY KEY, owner_id TEXT, json
 CREATE TABLE IF NOT EXISTS sequences (lead_id TEXT PRIMARY KEY, step INTEGER DEFAULT 0, total INTEGER, next_at TEXT, stopped_by TEXT);
 CREATE TABLE IF NOT EXISTS outbox (id TEXT PRIMARY KEY, owner_id TEXT, guest_phone TEXT, template TEXT, vars TEXT, category TEXT, idem_key TEXT UNIQUE,
   status TEXT DEFAULT 'queued', attempts INTEGER DEFAULT 0, not_before TEXT, wa_message_id TEXT, fail_reason TEXT, rule_id TEXT);
-CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, booking_id TEXT, item TEXT, qty INTEGER, price INTEGER, in_stay INTEGER, status TEXT DEFAULT 'pending');
+CREATE TABLE IF NOT EXISTS orders (id TEXT PRIMARY KEY, booking_id TEXT, item TEXT, stock_id TEXT, qty INTEGER, price INTEGER, in_stay INTEGER, status TEXT DEFAULT 'pending');
 CREATE TABLE IF NOT EXISTS reviews (id TEXT PRIMARY KEY, property_id TEXT, booking_id TEXT UNIQUE, stars INTEGER, text TEXT, owner_reply TEXT, at TEXT);
 CREATE TABLE IF NOT EXISTS pricing_config (key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE IF NOT EXISTS festivals (name TEXT, date TEXT);
@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS verification_queue (id TEXT PRIMARY KEY, owner_id TEX
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, category TEXT, amount INTEGER, date TEXT, mode TEXT, note TEXT, receipt_enc BLOB);
 CREATE TABLE IF NOT EXISTS payouts (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, payee TEXT, role TEXT, amount INTEGER, date TEXT, paid INTEGER DEFAULT 0, note TEXT);
 CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, kind TEXT, title TEXT, status TEXT DEFAULT 'open', priority TEXT DEFAULT 'normal', assignee TEXT, booking_id TEXT, due TEXT, checklist TEXT DEFAULT '[]', cost INTEGER);
+CREATE TABLE IF NOT EXISTS stock (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, name TEXT, qty INTEGER, low_at INTEGER DEFAULT 2);
 CREATE TABLE IF NOT EXISTS call_logs (id TEXT PRIMARY KEY, lead_id TEXT, agent_id TEXT, outcome TEXT, notes TEXT, at TEXT);
 `;
 

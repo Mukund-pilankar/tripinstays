@@ -106,3 +106,8 @@ Add-ons, food, in-stay orders and deposit refunds are requests and records. The 
 - `GET /tasks` (staff see only tasks for their properties assigned to them or unassigned), `POST /tasks` `{propertyId, kind: housekeeping|maintenance|staff, title, priority, assignee, due, checklist: [label], cost?}`, `PATCH /tasks/{id}` `{toggle: index | status}`
 - Check-out automatically creates one turnover housekeeping task (8-item checklist) due before the next check-in, or 4 hours later.
 - A finished maintenance task with a cost is recorded once as a maintenance expense.
+
+## Food and extras
+- Catalog items may carry `stockId` and `available`. Unavailable items are hidden on the guest page and refused (`409`).
+- `GET /stock`, `PUT /stock/{id}` `{propertyId, name, qty, lowAt}`. Accepting an order reserves stock (`409 out_of_stock`), declining after acceptance releases it, and acceptance adds the item to the booking's extra charges.
+- `GET /kitchen/prep` returns accepted quantities per item.

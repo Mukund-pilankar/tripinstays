@@ -44,3 +44,15 @@ Base: `/api/v1`, JSON, owner/staff bearer token. All times ISO 8601, owner time 
 - Nightly: response score and Trusted Host score recompute; template status sync.
 
 Steps 2.1–2.3 extend this file with their endpoints.
+
+## Guest Engagement (2.1)
+- `GET/PUT /engagement/auto-replies/{propertyId}` `{templateName, afterHoursTemplateName, mediaIds, workStartHour, workEndHour, enabled}` (Engage+)
+- `GET/PUT /engagement/follow-up-sequence` `{stepsMinutes: [120, 1440, 4320]}` (max 5). `GET /leads/{id}/follow-up` → `{sent, total, stoppedBy?: guestReplied|ownerReplied|confirmed|lost}`
+- `GET/PUT /engagement/escalation` `{afterMinutes: 30, callAlert: false}`; ladder staff → manager → owner via push.
+- `GET /engagement/score?days=30|90` → `{score, pctReplied, medianFirstResponseSec, pctFollowedUp, conversion, missedLeads, avgBookingValueInr, estimatedLossInr, trend: [number]}`. Free plans get `score` and `estimatedLossInr` only. Weekly push every Monday 9 AM.
+- `GET/POST /segments` `{name, propertyId?, city?, tag?, optIn?, birthdayThisMonth?, lastStayWithinDays?}`; `POST /guests/import` (CSV or contacts; imported guests are not opted in)
+- `GET /festivals?year=` → `[{name, date, suggestedSendDate}]`
+- `GET/POST /campaigns` `{name, segmentId, templateName, creative?, scheduledAt}`; `POST /campaigns/{id}/approve`; report fields `sent, delivered, read, replied, leads, bookingsRecorded`. Marketing goes only to opted-in guests.
+- `GET /referrals`; `POST /referrals/{code}/reward-given`. `/ref/{code}` creates a lead tagged with the referrer. No money moves.
+- Managed: `GET /managed/calls` → `[{leadName, outcome: interested|notReachable|booked|notInterested, notes, at}]`, `POST /managed/instructions {text}`, `GET /managed/report?month=` → PDF.
+- Role `tripInStaysAgent`: access only to properties with an active Managed add-on.

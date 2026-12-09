@@ -72,3 +72,26 @@ All amounts are records: "Recorded by you, collected directly". No gateway for g
 - Check-out: `POST /bookings/{id}/checkout` `{at, extraCharges, settlement}` triggers thank-you + review automation.
 - Pre-arrival: `GET/PUT /properties/{id}/pre-arrival` `{mapsPin, landmarks, checkInTime, houseRules, caretakerName, caretakerPhone, parking, upiId, daysBefore: [2, 0]}`; cron sends at 10 AM owner time.
 - Dashboard: `GET /dashboard/today` → `{arrivals, departures, inHouse, guestFormsPending, formCPending, duesThisWeek, occupancyPct}`.
+
+## Guest experience (2.3)
+Add-ons, food, in-stay orders and deposit refunds are requests and records. The guest pays the owner directly.
+- `GET/PUT /properties/{id}/price-breakdown` `{baseRate, taxesPercent, securityDeposit, included: [name], extras: [{name, priceInr}]}`
+- `GET/PUT /properties/{id}/policies` `[{key: pets|unmarried_couples|groups|alcohol|loud_music|outside_food|smoking|early_late_checkin|cancellation|id_required, allowed, note}]` plus `checkInTime, checkOutTime`
+- `GET/PUT /properties/{id}/location` `{lat, lng, landmarks, parkingType, parkingCars, nearby: [{category, name, km}]}`; `POST /properties/{id}/location/nearby/recalculate` (server uses a maps API)
+- `GET/POST /properties/{id}/videos` `{title, url | upload (multipart, compressed), coverUrl, roomName?}`
+- Verification: `GET /verification` → `{property, owner: notStarted|submitted|verified|rejected, missing}`; `POST /verification/documents`, `POST /verification/video-call`
+- Trusted Host: `GET /trust` → `{score, breakdown, tips, responseBadge}`. Formula (0–100): reply rate × 25 + response time × 20 (15 min or less = full, 240 min or more = 0, linear between) + rating/5 × 25 + min(reviews, 50)/50 × 10 + 5 per verification (property, owner) + 10 × (1 − min(owner cancellation rate × 5, 1)). Recomputed nightly and on events. Used in portal ranking.
+- Catalog: `GET/POST/PATCH /properties/{id}/catalog` `{name, category, priceInr, photo, leadTimeHours, mealType?: veg|nonVeg|jain, available}`
+- Orders: `GET /orders?bookingId=`, `PATCH /orders/{id}` `{status: accepted|declined|modified, qty?, orderStatus?: newOrder|preparing|served}`. Accepted items are added to the booking's extra charges; kitchen/caretaker staff get a push notification.
+- Guidebook: `GET/PUT /properties/{id}/guidebook` `{wifiName, wifiPassword, houseRules, checkoutSteps, howTos, eatVisit, emergency}`; public link `/g/guide/{propertyToken}`, poster `…/poster.pdf` (QR).
+- In-stay help: inbound WhatsApp messages containing a booking reference from the guest page are tagged `in_stay` with top priority.
+- Deposit: `GET/PUT /bookings/{id}/deposit` `{deposit, deductions: [{reason, amount, photos}], checkInPhotos, checkOutPhotos, mode, refundedAt}`; saving with `refundedAt` sends the summary with photos on WhatsApp.
+- Reviews: `GET /reviews`, `POST /reviews/{id}/reply`. Never filtered or hidden. 4–5 star reviewers also see the property's Google review link.
+- Repeat offer: `GET/PUT /repeat-offer` `{text, validUntil, enabled}`; returning guests (same phone) get the flag on leads and the offer in the auto-reply.
+
+### Public guest-page data (served by the backend, no login, unguessable token)
+- `GET /public/stay/{token}` → booking summary, price breakdown, policies, location, guidebook, emergency info, help link, catalog, orders
+- `POST /public/stay/{token}/orders` `{itemId, qty, note}` (request; "Pay at property")
+- `GET /public/form/{token}`, `POST /public/form/{token}` guest details, ID uploads, house-rules signature, Form C fields
+- `GET /public/review/{token}`, `POST /public/review/{token}` `{stars, text, photos}`
+- `GET /ref/{code}` → referral landing, creates a tagged lead

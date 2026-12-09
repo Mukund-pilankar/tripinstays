@@ -5,6 +5,8 @@ import '../features/engagement/presentation/growth_screens.dart';
 import '../features/stays/presentation/bookings_screens.dart';
 import '../features/stays/presentation/calendar_checkin_screens.dart';
 import '../features/stays/presentation/stays_gate.dart';
+import '../features/experience/presentation/listing_screens.dart';
+import '../features/experience/presentation/stay_screens.dart';
 import '../features/credits/presentation/credits_screen.dart';
 import '../features/guests/presentation/guests_screen.dart';
 import '../features/templates/presentation/templates_screen.dart';
@@ -32,4 +34,15 @@ final List<RouteBase> phase2Routes = [
   GoRoute(path: '/invoices', builder: (_, __) => const ProOnly(child: InvoicesScreen())),
   GoRoute(path: '/checkin/:id', builder: (_, s) => ProOnly(child: CheckInScreen(bookingId: s.pathParameters['id']!))),
   GoRoute(path: '/pre-arrival', builder: (_, __) => const ProOnly(child: PreArrivalScreen())),
+  GoRoute(path: '/listing/price', builder: (_, __) => const PriceBreakdownScreen()),
+  GoRoute(path: '/listing/policies', builder: (_, __) => const PoliciesScreen()),
+  GoRoute(path: '/listing/location', builder: (_, __) => const LocationScreen()),
+  GoRoute(path: '/listing/videos', builder: (_, __) => const VideoToursScreen()),
+  GoRoute(path: '/trust', builder: (_, __) => const TrustScreen()),
+  GoRoute(path: '/catalog', builder: (_, __) => const CatalogScreen()),
+  GoRoute(path: '/orders', builder: (_, __) => const OrdersScreen()),
+  GoRoute(path: '/guidebook', builder: (_, __) => const GuidebookScreen()),
+  GoRoute(path: '/deposit/:id', builder: (_, s) => DepositRefundScreen(bookingId: s.pathParameters['id']!)),
+  GoRoute(path: '/reviews', builder: (_, __) => const ReviewsScreen()),
+  GoRoute(path: '/repeat-offer', builder: (_, __) => const RepeatOfferScreen()),
 ];

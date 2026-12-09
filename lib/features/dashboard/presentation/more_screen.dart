@@ -15,6 +15,13 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.description, 'WhatsApp templates', '/templates'),
   MoreItem(Icons.account_balance_wallet, 'Message credits', '/credits'),
   MoreItem(Icons.bolt, 'Automations', '/automations'),
+  MoreItem(Icons.reply_all, 'Instant auto-reply', '/engagement/auto-reply'),
+  MoreItem(Icons.schedule_send, 'Follow-ups and escalation', '/engagement/follow-ups'),
+  MoreItem(Icons.speed, 'Response score', '/engagement/score'),
+  MoreItem(Icons.groups, 'Past guests', '/crm'),
+  MoreItem(Icons.campaign, 'Campaigns', '/campaigns'),
+  MoreItem(Icons.card_giftcard, 'Referrals', '/referrals'),
+  MoreItem(Icons.support_agent, 'Managed services', '/managed'),
 ];
 
 class MoreScreen extends StatelessWidget {

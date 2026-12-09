@@ -4,6 +4,10 @@ import '../../leads/domain/lead.dart';
 import '../../leads/presentation/leads_providers.dart';
 import '../../leads/presentation/leads_screen.dart';
 import '../../whatsapp/presentation/inbox_screen.dart';
+import 'package:go_router/go_router.dart';
+import '../../engagement/data/engagement_api.dart';
+import '../../engagement/domain/engagement.dart';
+import '../../phase2_providers.dart';
 import 'more_screen.dart';
 
 class HomeShell extends StatefulWidget {
@@ -37,9 +41,33 @@ class DashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final leads = ref.watch(leadsProvider).valueOrNull ?? [];
-    Widget tile(String label, int v) => Card(child: ListTile(title: Text('$v'), subtitle: Text(label)));
+    final score = ref.watch(responseScoreProvider).valueOrNull;
+    final follow = ref.watch(followUpStatesProvider).valueOrNull ?? [];
+    final guests = ref.watch(guestsProvider).valueOrNull ?? [];
+    final campaigns = ref.watch(campaignsProvider).valueOrNull ?? [];
+    final wallet = ref.watch(walletProvider).valueOrNull;
+    final now = DateTime.now();
+    final uncontacted = leads.where((l) => l.status == LeadStatus.fresh).toList();
+    final occasions = guests.where((g) => g.birthday?.month == now.month || g.anniversary?.month == now.month).length;
+    final lastSent = campaigns.where((c) => c.status == CampaignStatus.sent).lastOrNull;
+    Widget tile(String label, Object v, [String? route]) =>
+        Card(child: ListTile(title: Text('$v'), subtitle: Text(label), onTap: route == null ? null : () => context.push(route)));
     return ListView(padding: const EdgeInsets.all(12), children: [
-      tile('New leads', leads.where((l) => l.status == LeadStatus.fresh).length),
+      if (uncontacted.isNotEmpty)
+        MaterialBanner(
+          content: Text('${uncontacted.length} uncontacted leads: ${uncontacted.map((l) => l.name).join(', ')}'),
+          leading: const Icon(Icons.warning_amber),
+          actions: [
+            TextButton(onPressed: () {}, child: const Text('Call')),
+            TextButton(onPressed: () {}, child: const Text('WhatsApp')),
+          ],
+        ),
+      if (score != null) tile('Response score', '${score.score}/100', '/engagement/score'),
+      tile('Follow-ups running', follow.where((f) => f.stoppedBy == null).length, '/engagement/follow-ups'),
+      tile('Birthdays and anniversaries this month', occasions, '/crm'),
+      if (lastSent != null) tile('Last campaign: ${lastSent.name}', '${lastSent.leads} leads, ${lastSent.bookingsRecorded} bookings', '/campaigns'),
+      if (wallet != null) tile('Message credits', wallet.balance, '/credits'),
+      tile('New leads', uncontacted.length),
       tile('Follow-ups due', leads.where((l) => l.status == LeadStatus.followUp).length),
       tile('Confirmed', leads.where((l) => l.status == LeadStatus.confirmed).length),
     ]);

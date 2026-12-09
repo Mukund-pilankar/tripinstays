@@ -11,6 +11,10 @@ class MoreItem {
 const moreMenuItems = <MoreItem>[
   MoreItem(Icons.workspace_premium, 'Plans and add-ons', '/plans'),
   MoreItem(Icons.settings_phone, 'WhatsApp numbers', '/whatsapp/numbers'),
+  MoreItem(Icons.contacts, 'Guests', '/guests'),
+  MoreItem(Icons.description, 'WhatsApp templates', '/templates'),
+  MoreItem(Icons.account_balance_wallet, 'Message credits', '/credits'),
+  MoreItem(Icons.bolt, 'Automations', '/automations'),
 ];
 
 class MoreScreen extends StatelessWidget {

@@ -11,6 +11,11 @@ class MoreItem {
 const moreMenuItems = <MoreItem>[
   MoreItem(Icons.workspace_premium, 'Plans and add-ons', '/plans'),
   MoreItem(Icons.settings_phone, 'WhatsApp numbers', '/whatsapp/numbers'),
+  MoreItem(Icons.book_online, 'Bookings', '/bookings'),
+  MoreItem(Icons.calendar_month, 'Occupancy calendar', '/occupancy'),
+  MoreItem(Icons.currency_rupee, 'Dues', '/dues'),
+  MoreItem(Icons.receipt_long, 'Invoices', '/invoices'),
+  MoreItem(Icons.near_me, 'Pre-arrival messages', '/pre-arrival'),
   MoreItem(Icons.contacts, 'Guests', '/guests'),
   MoreItem(Icons.description, 'WhatsApp templates', '/templates'),
   MoreItem(Icons.account_balance_wallet, 'Message credits', '/credits'),

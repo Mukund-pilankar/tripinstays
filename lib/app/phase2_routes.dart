@@ -2,6 +2,9 @@ import 'package:go_router/go_router.dart';
 import '../features/automations/presentation/automations_screen.dart';
 import '../features/engagement/presentation/engagement_screens.dart';
 import '../features/engagement/presentation/growth_screens.dart';
+import '../features/stays/presentation/bookings_screens.dart';
+import '../features/stays/presentation/calendar_checkin_screens.dart';
+import '../features/stays/presentation/stays_gate.dart';
 import '../features/credits/presentation/credits_screen.dart';
 import '../features/guests/presentation/guests_screen.dart';
 import '../features/templates/presentation/templates_screen.dart';
@@ -21,4 +24,12 @@ final List<RouteBase> phase2Routes = [
   GoRoute(path: '/campaigns', builder: (_, __) => const CampaignsScreen()),
   GoRoute(path: '/referrals', builder: (_, __) => const ReferralsScreen()),
   GoRoute(path: '/managed', builder: (_, __) => const ManagedScreen()),
+  GoRoute(path: '/bookings', builder: (_, __) => const BookingsScreen()),
+  GoRoute(path: '/bookings/new', builder: (_, s) => NewBookingScreen(leadId: s.uri.queryParameters['leadId'])),
+  GoRoute(path: '/bookings/:id', builder: (_, s) => BookingDetailScreen(id: s.pathParameters['id']!)),
+  GoRoute(path: '/occupancy', builder: (_, __) => const ProOnly(child: OccupancyCalendarScreen())),
+  GoRoute(path: '/dues', builder: (_, __) => const DuesScreen()),
+  GoRoute(path: '/invoices', builder: (_, __) => const ProOnly(child: InvoicesScreen())),
+  GoRoute(path: '/checkin/:id', builder: (_, s) => ProOnly(child: CheckInScreen(bookingId: s.pathParameters['id']!))),
+  GoRoute(path: '/pre-arrival', builder: (_, __) => const ProOnly(child: PreArrivalScreen())),
 ];

@@ -169,6 +169,12 @@ A('POST', '/bookings', (req, res, { db }) => {
 A('PATCH', '/bookings/:id', (req, res, { db }) => {
   const b = ownBooking(db, req);
   if (req.body.status) db.prepare('UPDATE bookings SET status = ? WHERE id = ?').run(req.body.status, b.id);
+  if (req.body.status === 'checkedOut') {
+    const next = db.prepare(`SELECT check_in FROM bookings WHERE property_id = ? AND check_in >= ? AND status IN ('confirmed','tentative') ORDER BY check_in LIMIT 1`).get(b.property_id, b.check_out.slice(0, 10));
+    db.prepare(`INSERT OR IGNORE INTO tasks (id, owner_id, property_id, kind, title, booking_id, due, checklist) VALUES (?,?,?,?,?,?,?,?)`).run(`hk_${b.id}`, req.owner.id, b.property_id,
+      'housekeeping', 'Turnover cleaning', b.id, next?.check_in ?? new Date(Date.now() + 4 * 3600e3).toISOString(),
+      JSON.stringify(['Change bed linen', 'Clean bathrooms', 'Restock toiletries', 'Sweep and mop', 'Check AC, geyser, TV remote', 'Clean pool', 'Empty bins', 'Photo of ready rooms'].map((label) => ({ label, done: false }))));
+  }
   send(res, 200, db.prepare('SELECT * FROM bookings WHERE id = ?').get(b.id));
 });
 A('POST', '/bookings/:id/payments', (req, res, { db }) => {
@@ -319,4 +325,33 @@ A('GET', '/reports/expenses.csv', pro, roles('owner', 'manager'), (req, res, { d
   const rows = db.prepare('SELECT * FROM expenses WHERE owner_id = ? ORDER BY date').all(req.owner.id);
   const q = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
   send(res, 200, ['Date,Property,Category,Amount,Mode,Note', ...rows.map((r) => [r.date, r.property_id, r.category, r.amount, r.mode, q(r.note)].join(','))].join('\n'), 'text/csv');
+});
+
+// ---------- operations: housekeeping, maintenance, staff tasks ----------
+A('GET', '/tasks', (req, res, { db }) => send(res, 200, db.prepare('SELECT * FROM tasks WHERE owner_id = ? ORDER BY due').all(req.owner.id)
+  .filter((t) => canAccessProperty(req.staff, t.property_id, db.prepare('SELECT * FROM properties WHERE id = ?').get(t.property_id)))
+  .filter((t) => req.staff.role !== 'staff' || !t.assignee || t.assignee === req.staff.id).map((t) => ({ ...t, checklist: json(t.checklist, []) }))));
+A('POST', '/tasks', roles('owner', 'manager'), (req, res, { db }) => {
+  need(req.body, 'propertyId', 'kind', 'title', 'due');
+  propertyAccess(db, req, req.body.propertyId);
+  if (!['housekeeping', 'maintenance', 'staff'].includes(req.body.kind)) throw new HttpError(422, 'bad_kind');
+  const tid = id('task');
+  db.prepare('INSERT INTO tasks (id, owner_id, property_id, kind, title, priority, assignee, due, checklist, cost) VALUES (?,?,?,?,?,?,?,?,?,?)').run(tid, req.owner.id, req.body.propertyId,
+    req.body.kind, req.body.title, req.body.priority ?? 'normal', req.body.assignee ?? null, req.body.due, JSON.stringify((req.body.checklist ?? []).map((label) => ({ label, done: false }))), req.body.cost ?? null);
+  send(res, 201, { id: tid });
+});
+/** Tick a checklist item or set status; a done maintenance task with a cost is recorded as an expense. */
+A('PATCH', '/tasks/:id', (req, res, { db }) => {
+  const t = db.prepare('SELECT * FROM tasks WHERE id = ? AND owner_id = ?').get(req.params.id, req.owner.id);
+  if (!t) throw new HttpError(404, 'not_found');
+  propertyAccess(db, req, t.property_id);
+  const list = json(t.checklist, []);
+  if (req.body.toggle !== undefined && list[req.body.toggle]) list[req.body.toggle].done = !list[req.body.toggle].done;
+  let status = req.body.status ?? (list.length ? (list.every((c) => c.done) ? 'done' : list.some((c) => c.done) ? 'inProgress' : 'open') : t.status);
+  db.prepare('UPDATE tasks SET checklist = ?, status = ? WHERE id = ?').run(JSON.stringify(list), status, t.id);
+  if (status === 'done' && t.status !== 'done' && t.kind === 'maintenance' && t.cost) {
+    db.prepare('INSERT OR IGNORE INTO expenses (id, owner_id, property_id, category, amount, date, mode, note) VALUES (?,?,?,?,?,?,?,?)')
+      .run(`ex_${t.id}`, req.owner.id, t.property_id, 'maintenance', t.cost, new Date().toISOString().slice(0, 10), 'cash', t.title);
+  }
+  send(res, 200, { ...t, status, checklist: list });
 });

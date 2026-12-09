@@ -31,6 +31,7 @@ CREATE TABLE IF NOT EXISTS festivals (name TEXT, date TEXT);
 CREATE TABLE IF NOT EXISTS verification_queue (id TEXT PRIMARY KEY, owner_id TEXT, kind TEXT, status TEXT DEFAULT 'submitted', note TEXT);
 CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, category TEXT, amount INTEGER, date TEXT, mode TEXT, note TEXT, receipt_enc BLOB);
 CREATE TABLE IF NOT EXISTS payouts (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, payee TEXT, role TEXT, amount INTEGER, date TEXT, paid INTEGER DEFAULT 0, note TEXT);
+CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, kind TEXT, title TEXT, status TEXT DEFAULT 'open', priority TEXT DEFAULT 'normal', assignee TEXT, booking_id TEXT, due TEXT, checklist TEXT DEFAULT '[]', cost INTEGER);
 CREATE TABLE IF NOT EXISTS call_logs (id TEXT PRIMARY KEY, lead_id TEXT, agent_id TEXT, outcome TEXT, notes TEXT, at TEXT);
 `;
 

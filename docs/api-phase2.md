@@ -56,3 +56,19 @@ Steps 2.1–2.3 extend this file with their endpoints.
 - `GET /referrals`; `POST /referrals/{code}/reward-given`. `/ref/{code}` creates a lead tagged with the referrer. No money moves.
 - Managed: `GET /managed/calls` → `[{leadName, outcome: interested|notReachable|booked|notInterested, notes, at}]`, `POST /managed/instructions {text}`, `GET /managed/report?month=` → PDF.
 - Role `tripInStaysAgent`: access only to properties with an active Managed add-on.
+
+## Stays and guests (2.2)
+All amounts are records: "Recorded by you, collected directly". No gateway for guest money.
+- `GET/POST /bookings`, `GET/PATCH /bookings/{id}`. Booking: `{id, propertyId, unit?, guestId, leadId?, checkIn, checkOut, actualCheckIn?, actualCheckOut?, adults, children, pets, mealPlan, rate: {roomRent, extraPerson, food, addOns, discount, taxes}, securityDeposit, source: portalLead|whatsapp|walkIn|repeat|referral|otaOther, status: tentative|confirmed|checkedIn|checkedOut|cancelled|noShow, notes, assignedStaff, timeline}`. `409 overlap` on clashes with bookings or blocked dates. Confirming a booking blocks the dates in the Phase 1 availability calendar (portal shows them unavailable), marks the lead Confirmed and updates the guest.
+- Free plan: 5 bookings per month (`402 plan_limit`).
+- `POST /bookings/{id}/payments` `{amount, at, mode: cash|upi|bankTransfer|cardAtProperty|other, reference, receiptPhoto (multipart), receivedBy, isRefund}`; `GET /dues`.
+- Payment reminder cron: 3 and 1 days before check-in while balance > 0, utility template with the owner's UPI ID/QR.
+- `GET /occupancy?month=&propertyId=` → `{occupancyPct, recordedRevenue, cells}`.
+- PDFs (server side): `POST /bookings/{id}/confirmation` → `{pdfUrl}`; `POST /bookings/{id}/invoices` `{creditNote?}` → Invoice `{number, kind: taxInvoice|billOfSupply|creditNote, date, sac: 996311, taxable, cgst, sgst, igst, total, pdfUrl}`. Numbering `INV|BOS|CN/{propertyCode}/{FY e.g. 2026-27}/{seq 4 digits}`, per property and financial year. CGST+SGST when place of supply = owner state, else IGST. Rate from `GET/PUT /settings/gst {legalName, gstin?, address, stateCode, ratePercent}`. `GET /invoices/export.csv|xlsx`.
+- Send with one tap: `POST /bookings/{id}/send` `{doc: confirmation|invoice}` via document-header template.
+- Guest form: `GET /bookings/{id}/guest-form` → `{link: /g/{token}/form, submitted, rulesSigned, guests: [{name, address, nationality, purpose, vehicleNo, id: {type, maskedNumber, signedUrl}, formC?}]}`. `POST /bookings/{id}/ids` (desk scan, compressed).
+- ID storage: encrypted at rest, signed URLs valid 5 minutes, only owner/manager roles, every view logged (`GET /audit/id-views`), auto-delete after `settings.idRetentionDays` (default 90). Aadhaar always masked to last 4.
+- Form C: fields passportNo, visaNo, visaType, issueDate, issuePlace, arrivalInIndia, nextDestination; `GET /bookings/{id}/form-c.pdf`; `POST /bookings/{id}/form-c` `{guestName, submissionNo}`. Reminder push if not recorded 18 h after arrival. Government portal is never automated.
+- Check-out: `POST /bookings/{id}/checkout` `{at, extraCharges, settlement}` triggers thank-you + review automation.
+- Pre-arrival: `GET/PUT /properties/{id}/pre-arrival` `{mapsPin, landmarks, checkInTime, houseRules, caretakerName, caretakerPhone, parking, upiId, daysBefore: [2, 0]}`; cron sends at 10 AM owner time.
+- Dashboard: `GET /dashboard/today` → `{arrivals, departures, inHouse, guestFormsPending, formCPending, duesThisWeek, occupancyPct}`.

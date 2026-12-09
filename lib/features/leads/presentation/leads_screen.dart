@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_service.dart';
 import '../domain/lead.dart';
+import 'package:go_router/go_router.dart';
 import 'leads_providers.dart';
 
 class LeadsScreen extends ConsumerWidget {
@@ -15,6 +16,7 @@ class LeadsScreen extends ConsumerWidget {
             ListTile(
               title: Text(l.name),
               subtitle: Text('${l.source.name} · ${l.guests} guests'),
+              onLongPress: () => context.push('/bookings/new?leadId=${l.id}'), // one-tap booking from lead
               trailing: DropdownButton<LeadStatus>(
                 value: l.status,
                 items: [for (final s in LeadStatus.values) DropdownMenuItem(value: s, child: Text(s.name))],

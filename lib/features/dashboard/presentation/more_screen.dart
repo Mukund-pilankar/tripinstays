@@ -16,6 +16,8 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.currency_rupee, 'Dues', '/dues'),
   MoreItem(Icons.receipt_long, 'Invoices', '/invoices'),
   MoreItem(Icons.near_me, 'Pre-arrival messages', '/pre-arrival'),
+  MoreItem(Icons.account_balance, 'Money and profit', '/money'),
+  MoreItem(Icons.badge, 'Staff payouts', '/payouts'),
   MoreItem(Icons.price_check, 'Price breakdown', '/listing/price'),
   MoreItem(Icons.rule, 'House policies', '/listing/policies'),
   MoreItem(Icons.map, 'Location and parking', '/listing/location'),

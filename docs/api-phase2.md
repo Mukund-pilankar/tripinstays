@@ -95,3 +95,9 @@ Add-ons, food, in-stay orders and deposit refunds are requests and records. The 
 - `GET /public/form/{token}`, `POST /public/form/{token}` guest details, ID uploads, house-rules signature, Form C fields
 - `GET /public/review/{token}`, `POST /public/review/{token}` `{stars, text, photos}`
 - `GET /ref/{code}` → referral landing, creates a tagged lead
+
+## Money and expenses (records only, Pro+, owner/manager)
+- `POST /expenses` `{propertyId, category: groceries|utilities|maintenance|cleaning|laundry|salaries|commissionsToAgents|marketing|taxes|rent|other, amount, date, mode, note, receiptBase64?}` (receipt stored encrypted); `GET /expenses`
+- `POST /payouts` `{propertyId, payee, role: caretaker|cook|cleaner|manager|other, amount, date, paid?, note}`; `POST /payouts/{id}/paid`
+- `GET /reports/pnl?month=YYYY-MM&propertyId=` → `{revenue, expenses, payouts, profit, byCategory}` (revenue = recorded booking totals; payouts count when marked paid)
+- `GET /reports/expenses.csv`

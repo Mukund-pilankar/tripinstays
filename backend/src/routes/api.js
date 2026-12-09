@@ -279,3 +279,44 @@ A('POST', '/managed/calls', roles('tripInStaysAgent'), (req, res, { db }) => {
   db.prepare('INSERT INTO call_logs (id, lead_id, agent_id, outcome, notes, at) VALUES (?,?,?,?,?,?)').run(id('call'), l.id, req.staff.id, req.body.outcome, req.body.notes ?? '', now());
   send(res, 201, { ok: true });
 });
+
+// ---------- money and expenses (records only) ----------
+const CATS = ['groceries', 'utilities', 'maintenance', 'cleaning', 'laundry', 'salaries', 'commissionsToAgents', 'marketing', 'taxes', 'rent', 'other'];
+A('POST', '/expenses', pro, roles('owner', 'manager'), (req, res, { db }) => {
+  need(req.body, 'propertyId', 'category', 'amount', 'date');
+  propertyAccess(db, req, req.body.propertyId);
+  if (!CATS.includes(req.body.category) || !(Number(req.body.amount) > 0)) throw new HttpError(422, 'bad_expense');
+  const eid = id('ex');
+  db.prepare('INSERT INTO expenses (id, owner_id, property_id, category, amount, date, mode, note, receipt_enc) VALUES (?,?,?,?,?,?,?,?,?)').run(eid, req.owner.id, req.body.propertyId,
+    req.body.category, Number(req.body.amount), req.body.date, req.body.mode ?? 'cash', req.body.note ?? '', req.body.receiptBase64 ? encrypt(Buffer.from(req.body.receiptBase64, 'base64')) : null);
+  send(res, 201, { id: eid });
+});
+A('GET', '/expenses', pro, roles('owner', 'manager'), (req, res, { db }) => send(res, 200, db.prepare('SELECT id, property_id, category, amount, date, mode, note, receipt_enc IS NOT NULL AS has_receipt FROM expenses WHERE owner_id = ? ORDER BY date DESC').all(req.owner.id)));
+A('POST', '/payouts', pro, roles('owner', 'manager'), (req, res, { db }) => {
+  need(req.body, 'propertyId', 'payee', 'amount', 'date');
+  propertyAccess(db, req, req.body.propertyId);
+  const pid = id('po');
+  db.prepare('INSERT INTO payouts (id, owner_id, property_id, payee, role, amount, date, paid, note) VALUES (?,?,?,?,?,?,?,?,?)').run(pid, req.owner.id, req.body.propertyId, req.body.payee,
+    req.body.role ?? 'other', Number(req.body.amount), req.body.date, req.body.paid ? 1 : 0, req.body.note ?? '');
+  send(res, 201, { id: pid });
+});
+A('POST', '/payouts/:id/paid', pro, roles('owner', 'manager'), (req, res, { db }) => {
+  const r = db.prepare('UPDATE payouts SET paid = 1 WHERE id = ? AND owner_id = ?').run(req.params.id, req.owner.id);
+  send(res, r.changes ? 200 : 404, { ok: !!r.changes });
+});
+/** Profit per property per month: recorded booking revenue − expenses − paid payouts. */
+A('GET', '/reports/pnl', pro, roles('owner', 'manager'), (req, res, { db }) => {
+  const month = req.query.month ?? new Date().toISOString().slice(0, 7);
+  const prop = req.query.propertyId ?? null;
+  const q = (sql) => db.prepare(sql).get(req.owner.id, month, prop, prop).v ?? 0;
+  const revenue = q(`SELECT SUM(json_extract(data_json, '$.total')) v FROM bookings WHERE owner_id = ? AND substr(check_in,1,7) = ? AND status NOT IN ('cancelled','noShow') AND (? IS NULL OR property_id = ?)`);
+  const expenses = q(`SELECT SUM(amount) v FROM expenses WHERE owner_id = ? AND substr(date,1,7) = ? AND (? IS NULL OR property_id = ?)`);
+  const payouts = q(`SELECT SUM(amount) v FROM payouts WHERE owner_id = ? AND substr(date,1,7) = ? AND paid = 1 AND (? IS NULL OR property_id = ?)`);
+  const byCategory = Object.fromEntries(db.prepare(`SELECT category, SUM(amount) v FROM expenses WHERE owner_id = ? AND substr(date,1,7) = ? AND (? IS NULL OR property_id = ?) GROUP BY category`).all(req.owner.id, month, prop, prop).map((r) => [r.category, r.v]));
+  send(res, 200, { month, propertyId: prop, revenue, expenses, payouts, profit: revenue - expenses - payouts, byCategory });
+});
+A('GET', '/reports/expenses.csv', pro, roles('owner', 'manager'), (req, res, { db }) => {
+  const rows = db.prepare('SELECT * FROM expenses WHERE owner_id = ? ORDER BY date').all(req.owner.id);
+  const q = (v) => `"${String(v ?? '').replaceAll('"', '""')}"`;
+  send(res, 200, ['Date,Property,Category,Amount,Mode,Note', ...rows.map((r) => [r.date, r.property_id, r.category, r.amount, r.mode, q(r.note)].join(','))].join('\n'), 'text/csv');
+});

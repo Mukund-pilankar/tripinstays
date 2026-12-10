@@ -111,3 +111,7 @@ Add-ons, food, in-stay orders and deposit refunds are requests and records. The 
 - Catalog items may carry `stockId` and `available`. Unavailable items are hidden on the guest page and refused (`409`).
 - `GET /stock`, `PUT /stock/{id}` `{propertyId, name, qty, lowAt}`. Accepting an order reserves stock (`409 out_of_stock`), declining after acceptance releases it, and acceptance adds the item to the booking's extra charges.
 - `GET /kitchen/prep` returns accepted quantities per item.
+
+## Trust and growth
+- `GET /growth/sources` returns leads, confirmed bookings and conversion per source, best first.
+- `GET /growth/listing/{propertyId}` returns `{score, missing}`. Weights: 15+ photos 20, video 15, price breakdown 15, policies 10, location 10, guidebook 10, both verifications 10, 5+ reviews 10.

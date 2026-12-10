@@ -24,6 +24,7 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.rule, 'House policies', '/listing/policies'),
   MoreItem(Icons.map, 'Location and parking', '/listing/location'),
   MoreItem(Icons.videocam, 'Video tours', '/listing/videos'),
+  MoreItem(Icons.trending_up, 'Grow your bookings', '/growth'),
   MoreItem(Icons.verified, 'Trusted Host and badges', '/trust'),
   MoreItem(Icons.outdoor_grill, 'Add-ons and food', '/catalog'),
   MoreItem(Icons.room_service, 'Requests and orders', '/orders'),

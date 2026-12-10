@@ -44,10 +44,37 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.support_agent, 'Managed services', '/managed'),
 ];
 
+/// Menu grouped into sections, shown as brand cards.
+const _groups = <String, List<String>>{
+  'Bookings and stays': ['/bookings', '/occupancy', '/dues', '/invoices', '/pre-arrival', '/operations', '/food'],
+  'Guests and growth': ['/guests', '/crm', '/campaigns', '/referrals', '/reviews', '/repeat-offer', '/growth'],
+  'WhatsApp and automation': ['/whatsapp/numbers', '/templates', '/credits', '/automations', '/engagement/auto-reply', '/engagement/follow-ups', '/engagement/score', '/managed'],
+  'Your listing': ['/listing/price', '/listing/policies', '/listing/location', '/listing/videos', '/guidebook', '/catalog', '/orders', '/trust'],
+  'Money and plan': ['/money', '/payouts', '/plans'],
+};
+
 class MoreScreen extends StatelessWidget {
   const MoreScreen({super.key});
   @override
-  Widget build(BuildContext context) => ListView(children: [
-        for (final m in moreMenuItems) ListTile(leading: Icon(m.icon), title: Text(m.title), onTap: () => context.push(m.route)),
-      ]);
+  Widget build(BuildContext context) {
+    final byRoute = {for (final m in moreMenuItems) m.route: m};
+    final t = Theme.of(context).textTheme;
+    return ListView(padding: const EdgeInsets.fromLTRB(16, 4, 16, 24), children: [
+      for (final g in _groups.entries) ...[
+        Padding(padding: const EdgeInsets.fromLTRB(4, 16, 4, 6), child: Text(g.key, style: t.titleMedium)),
+        Container(
+          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: const Color(0xFFD5E0EC), width: .8)),
+          child: Column(children: [
+            for (final r in g.value.where(byRoute.containsKey))
+              ListTile(
+                leading: CircleAvatar(radius: 18, backgroundColor: const Color(0xFFDCE8F4), child: Icon(byRoute[r]!.icon, size: 20, color: const Color(0xFF002D62))),
+                title: Text(byRoute[r]!.title, style: const TextStyle(fontWeight: FontWeight.w600)),
+                trailing: const Icon(Icons.chevron_right, color: Color(0xFF5A6573)),
+                onTap: () => context.push(r),
+              ),
+          ]),
+        ),
+      ],
+    ]);
+  }
 }

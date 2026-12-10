@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/router.dart';
+import '../../../app/theme.dart';
 
-/// Phone OTP login (mock: any 6-digit OTP).
+/// Phone OTP login (mock: any 6-digit OTP), styled like the tripinstays.com hero.
 class LoginScreen extends ConsumerStatefulWidget {
   const LoginScreen({super.key});
   @override
@@ -12,22 +13,37 @@ class LoginScreen extends ConsumerStatefulWidget {
 class _S extends ConsumerState<LoginScreen> {
   bool otpSent = false;
   @override
-  Widget build(BuildContext context) => Scaffold(
-        body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Text('TripInStays Owner', style: Theme.of(context).textTheme.headlineMedium),
-              const SizedBox(height: 24),
-              const TextField(decoration: InputDecoration(labelText: 'Mobile number', prefixText: '+91 '), keyboardType: TextInputType.phone),
-              if (otpSent) const TextField(decoration: InputDecoration(labelText: 'OTP'), keyboardType: TextInputType.number),
+  Widget build(BuildContext context) {
+    final t = Theme.of(context).textTheme;
+    return Scaffold(
+      backgroundColor: Brand.navy,
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.fromLTRB(24, 48, 24, 24), children: [
+          const BrandMark(size: 30, onDark: true),
+          const SizedBox(height: 32),
+          Text('Grow direct bookings for your stay', style: t.headlineMedium?.copyWith(color: Brand.onNavy)),
+          const SizedBox(height: 10),
+          Text('Leads, WhatsApp, bookings and guests in one app. No commission, ever.', style: t.bodyLarge?.copyWith(color: Brand.onNavy.withValues(alpha: .8))),
+          const SizedBox(height: 32),
+          BrandCard(
+            padding: const EdgeInsets.all(20),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              Text('Owner sign in', style: t.titleLarge),
               const SizedBox(height: 16),
+              const TextField(decoration: InputDecoration(labelText: 'Mobile number', prefixText: '+91 '), keyboardType: TextInputType.phone),
+              if (otpSent) ...[
+                const SizedBox(height: 12),
+                const TextField(decoration: InputDecoration(labelText: 'OTP'), keyboardType: TextInputType.number),
+              ],
+              const SizedBox(height: 20),
               FilledButton(
                 onPressed: () => otpSent ? ref.read(authProvider.notifier).state = true : setState(() => otpSent = true),
-                child: Text(otpSent ? 'Verify' : 'Send OTP'),
+                child: Text(otpSent ? 'Verify and continue' : 'Send OTP'),
               ),
             ]),
           ),
-        ),
-      );
+        ]),
+      ),
+    );
+  }
 }

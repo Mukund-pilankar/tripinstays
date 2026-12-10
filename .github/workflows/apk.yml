@@ -1,0 +1,28 @@
+name: Debug APK
+on:
+  push:
+    branches: ['claude/**']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - uses: subosito/flutter-action@v2
+        with: { flutter-version: '3.27.1', channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter test
+      - run: flutter build apk --debug
+      - run: cp build/app/outputs/flutter-apk/app-debug.apk tripinstays-owner-debug.apk
+      - uses: actions/upload-artifact@v4
+        with: { name: tripinstays-owner-debug-apk, path: tripinstays-owner-debug.apk }
+      - name: Publish to the "debug-latest" release
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release delete debug-latest --yes --cleanup-tag || true
+          gh release create debug-latest tripinstays-owner-debug.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Owner app debug APK (${GITHUB_REF_NAME})" --notes "Test build with mock data. Built from ${GITHUB_SHA::7}."

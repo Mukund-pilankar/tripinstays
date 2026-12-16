@@ -7,7 +7,7 @@ import '../features/whatsapp/presentation/numbers_screen.dart';
 import '../features/plans/presentation/plans_screen.dart';
 import 'phase2_routes.dart';
 
-final authProvider = StateProvider<bool>((_) => false);
+final authProvider = StateProvider<bool>((_) => const bool.fromEnvironment('SKIP_LOGIN'));
 
 final routerProvider = Provider<GoRouter>((ref) {
   final loggedIn = ref.watch(authProvider);

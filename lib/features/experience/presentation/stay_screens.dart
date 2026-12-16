@@ -13,7 +13,7 @@ class CatalogScreen extends StatelessWidget {
         title: 'Add-ons and food',
         provider: catalogProvider,
         builder: (context, ref, xs) => ListView(children: [
-          const ListTile(dense: true, title: Text('Guests request these; they pay you directly at the property.')),
+          const ListTile(title: Text('Guests request these; they pay you directly at the property.')),
           for (final i in xs)
             ListTile(
               title: Text('${i.name}${i.mealType == null ? '' : ' (${i.mealType!.name})'}'),
@@ -75,12 +75,12 @@ class GuidebookScreen extends StatelessWidget {
         builder: (context, ref, g) => ListView(padding: const EdgeInsets.all(12), children: [
           ListTile(leading: const Icon(Icons.wifi), title: Text(g.wifiName), subtitle: Text('Password: ${g.wifiPassword}')),
           ListTile(title: const Text('House rules'), subtitle: Text(g.houseRules)),
-          for (final h in g.howTos.entries) ListTile(dense: true, title: Text('How to: ${h.key}'), subtitle: Text(h.value)),
+          for (final h in g.howTos.entries) ListTile(title: Text('How to: ${h.key}'), subtitle: Text(h.value)),
           ListTile(title: const Text('Check-out'), subtitle: Text(g.checkoutSteps)),
-          for (final p in g.eatVisit) ListTile(dense: true, title: Text('${p.category}: ${p.name}'), trailing: Text('${p.km} km')),
+          for (final p in g.eatVisit) ListTile(title: Text('${p.category}: ${p.name}'), trailing: Text('${p.km} km')),
           const Divider(),
           Text('Emergency and safety', style: Theme.of(context).textTheme.titleMedium),
-          for (final e in g.emergency.entries) ListTile(dense: true, leading: const Icon(Icons.emergency), title: Text(e.key), subtitle: Text(e.value)),
+          for (final e in g.emergency.entries) ListTile(leading: const Icon(Icons.emergency), title: Text(e.key), subtitle: Text(e.value)),
           const Divider(),
           ListTile(leading: const Icon(Icons.link), title: const Text('Shareable link'), subtitle: Text(g.link)),
           ListTile(leading: const Icon(Icons.qr_code_2), title: const Text('QR poster PDF'), subtitle: Text('${g.link}/poster.pdf')),
@@ -100,7 +100,7 @@ class DepositRefundScreen extends ConsumerWidget {
         builder: (context, ref, r) => ListView(padding: const EdgeInsets.all(12), children: [
           Text('Deposit ₹${r.deposit} · refund ₹${r.refundAmount}', style: Theme.of(context).textTheme.titleLarge),
           Text('Check-in photos: ${r.checkInPhotos.length} · check-out photos: ${r.checkOutPhotos.length}'),
-          for (final d in r.deductions) ListTile(dense: true, title: Text(d.reason), trailing: Text('-₹${d.amount}'), subtitle: Text('${d.photos.length} photos')),
+          for (final d in r.deductions) ListTile(title: Text(d.reason), trailing: Text('-₹${d.amount}'), subtitle: Text('${d.photos.length} photos')),
           OutlinedButton.icon(
             icon: const Icon(Icons.add_a_photo),
             label: const Text('Add deduction with photo'),
@@ -133,7 +133,7 @@ class ReviewsScreen extends StatelessWidget {
         title: 'Reviews',
         provider: reviewsProvider,
         builder: (context, ref, rs) => ListView(children: [
-          const ListTile(dense: true, title: Text('All reviews show on the portal. 4–5 star guests also get your Google review link.')),
+          const ListTile(title: Text('All reviews show on the portal. 4–5 star guests also get your Google review link.')),
           for (final r in rs)
             ListTile(
               title: Text('${'★' * r.stars}${'☆' * (5 - r.stars)} ${r.guestName}'),

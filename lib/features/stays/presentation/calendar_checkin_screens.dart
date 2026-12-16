@@ -114,7 +114,7 @@ class CheckInScreen extends ConsumerWidget {
                   ),
               ]),
             ),
-          const ListTile(dense: true, leading: Icon(Icons.lock), title: Text('IDs are encrypted on the server, Aadhaar is masked, every view is logged and IDs auto-delete after the retention period.')),
+          const ListTile(leading: Icon(Icons.lock), title: Text('IDs are encrypted on the server, Aadhaar is masked, every view is logged and IDs auto-delete after the retention period.')),
           OutlinedButton.icon(icon: const Icon(Icons.camera_alt), label: const Text('Scan ID at desk'), onPressed: () {}),
           const SizedBox(height: 8),
           FilledButton(

@@ -19,4 +19,5 @@ class FeatureRequirement {
       s.plan.index >= minPlan.index && (anyAddOn.isEmpty || anyAddOn.any(s.addOns.contains));
 }
 
-final subscriptionProvider = StateProvider<Subscription>((_) => const Subscription(BasePlan.pro));
+// Demo account: Business plan with Managed (all features visible). Real plan comes from the API.
+final subscriptionProvider = StateProvider<Subscription>((_) => const Subscription(BasePlan.business, {'managed'}));

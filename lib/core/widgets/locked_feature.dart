@@ -12,7 +12,9 @@ class LockedFeature extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     if (requirement.isMet(ref.watch(subscriptionProvider))) return child;
-    return Center(
+    return Scaffold(
+      appBar: AppBar(),
+      body: Center(
       child: Padding(
         padding: const EdgeInsets.all(24),
         child: Column(mainAxisSize: MainAxisSize.min, children: [
@@ -20,11 +22,12 @@ class LockedFeature extends ConsumerWidget {
           const SizedBox(height: 12),
           Text(requirement.title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text(requirement.benefit, textAlign: TextAlign.center),
+          Text(requirement.benefit, textAlign: TextAlign.center, style: Theme.of(context).textTheme.bodyLarge),
           const SizedBox(height: 16),
           FilledButton(onPressed: () => context.push('/plans'), child: const Text('See plans')),
         ]),
       ),
+    ),
     );
   }
 }

@@ -36,7 +36,7 @@ class _BS extends ConsumerState<BookingsScreen> {
         provider: bookingsProvider,
         fab: FloatingActionButton.extended(icon: const Icon(Icons.add), label: const Text('Record booking'), onPressed: () => context.push('/bookings/new')),
         builder: (context, ref, bs) => ListView(children: [
-          const ListTile(dense: true, leading: Icon(Icons.info_outline), title: Text('$recordedCopy. TripInStays takes no booking, payment or commission.')),
+          const ListTile(leading: Icon(Icons.info_outline), title: Text('$recordedCopy. TripInStays takes no booking, payment or commission.')),
           Wrap(spacing: 6, children: [
             for (final s in BookingStatus.values) FilterChip(label: Text(s.name), selected: filter == s, onSelected: (v) => setState(() => filter = v ? s : null)),
           ]),
@@ -193,11 +193,11 @@ class BookingDetailScreen extends ConsumerWidget {
         const Divider(),
         const Text('Payments'),
         for (final p in b.payments)
-          ListTile(dense: true, title: Text('${p.isRefund ? 'Refund' : 'Received'} ₹${p.amount} · ${p.mode.name}'), subtitle: Text('${_d.format(p.at)} ${p.reference ?? ''} ${p.receivedBy ?? ''}')),
+          ListTile(title: Text('${p.isRefund ? 'Refund' : 'Received'} ₹${p.amount} · ${p.mode.name}'), subtitle: Text('${_d.format(p.at)} ${p.reference ?? ''} ${p.receivedBy ?? ''}')),
         const Text('Reminders'),
-        for (final r in reminderDates(b)) ListTile(dense: true, leading: const Icon(Icons.alarm), title: Text('Balance reminder on ${_d.format(r)} with your UPI ID')),
+        for (final r in reminderDates(b)) ListTile(leading: const Icon(Icons.alarm), title: Text('Balance reminder on ${_d.format(r)} with your UPI ID')),
         const Text('Timeline'),
-        for (final t in b.timeline) ListTile(dense: true, title: Text(t.$2), subtitle: Text(DateFormat.yMMMd().add_jm().format(t.$1))),
+        for (final t in b.timeline) ListTile(title: Text(t.$2), subtitle: Text(DateFormat.yMMMd().add_jm().format(t.$1))),
       ]),
     );
   }

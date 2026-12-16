@@ -30,7 +30,7 @@ class CreditsScreen extends StatelessWidget {
               ),
             Text('History', style: Theme.of(context).textTheme.titleMedium),
             for (final t in w.history)
-              ListTile(dense: true, title: Text(t.note), subtitle: Text(DateFormat.yMMMd().format(t.at)), trailing: Text('${t.delta > 0 ? '+' : ''}${t.delta}')),
+              ListTile(title: Text(t.note), subtitle: Text(DateFormat.yMMMd().format(t.at)), trailing: Text('${t.delta > 0 ? '+' : ''}${t.delta}')),
           ]);
         },
       );

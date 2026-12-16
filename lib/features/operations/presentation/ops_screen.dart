@@ -47,7 +47,7 @@ class OpsScreen extends ConsumerWidget {
                   children: [
                     LinearProgressIndicator(value: t.progress),
                     for (var i = 0; i < t.checklist.length; i++)
-                      CheckboxListTile(dense: true, value: t.checklist[i].done, title: Text(t.checklist[i].label), onChanged: (_) => save(t.toggle(i))),
+                      CheckboxListTile(value: t.checklist[i].done, title: Text(t.checklist[i].label), onChanged: (_) => save(t.toggle(i))),
                     if (t.checklist.isEmpty && t.status != TaskStatus.done)
                       TextButton(onPressed: () => save(t.copyWith(status: TaskStatus.done)), child: const Text('Mark done')),
                   ],

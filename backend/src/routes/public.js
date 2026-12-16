@@ -3,6 +3,7 @@ import { id, json } from '../db.js';
 import { encrypt } from '../domain/secure.js';
 import { config } from '../config.js';
 import { upsertGuest } from './api.js';
+import { exportIcal } from '../domain/ical.js';
 
 /** Mobile-first guest pages. No login; access by unguessable per-booking token. No payment buttons anywhere. */
 export const pub = new Router();
@@ -116,4 +117,12 @@ pub.on('GET', '/api/public/listings/:pid', (req, res, { db, trustFor }) => {
   const ver = db.prepare(`SELECT kind FROM verification_queue WHERE owner_id = ? AND status = 'verified'`).all(p.owner_id).map((v) => v.kind);
   send(res, 200, { id: p.id, name: p.name, trustedHostScore: t.score, badges: { verifiedProperty: ver.includes('property'), verifiedOwner: ver.includes('owner') },
     priceBreakdown: prof['price-breakdown'] ?? null, policies: prof.policies ?? [], location: prof.location ?? null, videos: prof.videos ?? [], reviews, contact: 'owner_direct' });
+});
+
+/** Export calendar for OTAs: dates only, no guest details. */
+pub.on('GET', '/ical/:file', (req, res, { db }) => {
+  const p = db.prepare('SELECT * FROM properties WHERE public_token = ?').get(req.params.file.replace(/\.ics$/, ''));
+  if (!p) throw new HttpError(404, 'not_found');
+  const bs = db.prepare(`SELECT id, check_in, check_out FROM bookings WHERE property_id = ? AND status IN ('tentative','confirmed','checkedIn')`).all(p.id);
+  send(res, 200, exportIcal(p.name, bs), 'text/calendar; charset=utf-8');
 });

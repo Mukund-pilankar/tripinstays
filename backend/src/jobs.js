@@ -75,3 +75,24 @@ export function runDailyJobs(db, now = new Date()) {
 export function runRetention(db, now = new Date()) {
   return db.prepare('DELETE FROM id_documents WHERE delete_after <= ?').run(iso(now)).changes;
 }
+
+import { parseIcal } from './domain/ical.js';
+/** Every 15 minutes: pull OTA iCal feeds and replace each feed's blocked ranges. */
+export async function syncIcalFeeds(db, fetcher = (u) => fetch(u, { signal: AbortSignal.timeout(15000) })) {
+  for (const f of db.prepare('SELECT * FROM ical_feeds').all()) {
+    try {
+      const r = await fetcher(f.url);
+      if (!r.ok) throw new Error(`Link returned ${r.status}`);
+      const events = parseIcal(await r.text());
+      db.exec('BEGIN');
+      db.prepare('DELETE FROM blocked_ranges WHERE feed_id = ?').run(f.id);
+      const ins = db.prepare('INSERT OR REPLACE INTO blocked_ranges (feed_id, property_id, uid, start, end) VALUES (?,?,?,?,?)');
+      for (const e of events) ins.run(f.id, f.property_id, e.uid, e.start, e.end);
+      db.exec('COMMIT');
+      db.prepare('UPDATE ical_feeds SET last_sync = ?, error = NULL WHERE id = ?').run(new Date().toISOString(), f.id);
+    } catch (e) {
+      try { db.exec('ROLLBACK'); } catch {}
+      db.prepare('UPDATE ical_feeds SET error = ? WHERE id = ?').run(e.message, f.id);
+    }
+  }
+}

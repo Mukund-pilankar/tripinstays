@@ -12,6 +12,7 @@ import '../features/stays/presentation/stays_gate.dart' as sg;
 import '../features/operations/presentation/ops_screen.dart';
 import '../features/food/presentation/food_screen.dart';
 import '../features/growth/presentation/growth_screen.dart';
+import '../features/calsync/calsync.dart';
 import '../features/credits/presentation/credits_screen.dart';
 import '../features/guests/presentation/guests_screen.dart';
 import '../features/templates/presentation/templates_screen.dart';
@@ -55,4 +56,5 @@ final List<RouteBase> phase2Routes = [
   GoRoute(path: '/operations', builder: (_, __) => const OpsScreen()),
   GoRoute(path: '/food', builder: (_, __) => const FoodScreen()),
   GoRoute(path: '/growth', builder: (_, __) => const GrowthScreen()),
+  GoRoute(path: '/calendar-sync', builder: (_, __) => const CalendarSyncScreen()),
 ];

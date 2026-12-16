@@ -12,6 +12,7 @@ const moreMenuItems = <MoreItem>[
   MoreItem(Icons.workspace_premium, 'Plans and add-ons', '/plans'),
   MoreItem(Icons.settings_phone, 'WhatsApp numbers', '/whatsapp/numbers'),
   MoreItem(Icons.book_online, 'Bookings', '/bookings'),
+  MoreItem(Icons.sync, 'Calendar sync with OTAs', '/calendar-sync'),
   MoreItem(Icons.calendar_month, 'Occupancy calendar', '/occupancy'),
   MoreItem(Icons.currency_rupee, 'Dues', '/dues'),
   MoreItem(Icons.receipt_long, 'Invoices', '/invoices'),
@@ -46,7 +47,7 @@ const moreMenuItems = <MoreItem>[
 
 /// Menu grouped into sections, shown as brand cards.
 const _groups = <String, List<String>>{
-  'Bookings and stays': ['/bookings', '/occupancy', '/dues', '/invoices', '/pre-arrival', '/operations', '/food'],
+  'Bookings and stays': ['/bookings', '/occupancy', '/calendar-sync', '/dues', '/invoices', '/pre-arrival', '/operations', '/food'],
   'Guests and growth': ['/guests', '/crm', '/campaigns', '/referrals', '/reviews', '/repeat-offer', '/growth'],
   'WhatsApp and automation': ['/whatsapp/numbers', '/templates', '/credits', '/automations', '/engagement/auto-reply', '/engagement/follow-ups', '/engagement/score', '/managed'],
   'Your listing': ['/listing/price', '/listing/policies', '/listing/location', '/listing/videos', '/guidebook', '/catalog', '/orders', '/trust'],

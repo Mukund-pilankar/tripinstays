@@ -158,6 +158,8 @@ A('POST', '/bookings', (req, res, { db }) => {
   const b = { id: id('b'), property_id: req.body.propertyId, unit: req.body.unit ?? null, check_in: req.body.checkIn, check_out: req.body.checkOut, status: req.body.status ?? 'tentative' };
   const clash = blocksDates(b.status) && db.prepare('SELECT * FROM bookings WHERE property_id = ?').all(b.property_id).find((o) => overlaps(b, o));
   if (clash) throw new HttpError(409, 'overlap', `Overlaps booking ${clash.id}`);
+  const otaBlock = blocksDates(b.status) && db.prepare('SELECT * FROM blocked_ranges WHERE property_id = ? AND start < ? AND ? < end').get(b.property_id, b.check_out, b.check_in);
+  if (otaBlock) throw new HttpError(409, 'overlap', 'Dates are booked on an OTA calendar');
   const r = req.body.rate ?? {};
   const total = (r.roomRent ?? 0) + (r.extraPerson ?? 0) + (r.food ?? 0) + (r.addOns ?? 0) - (r.discount ?? 0) + (r.taxes ?? 0);
   db.prepare('INSERT INTO bookings (id, owner_id, property_id, guest_id, lead_id, unit, check_in, check_out, status, data_json, token) VALUES (?,?,?,?,?,?,?,?,?,?,?)')
@@ -394,4 +396,22 @@ A('GET', '/growth/listing/:pid', (req, res, { db }) => {
     ['policies', 10, !!prof.policies], ['location', 10, !!prof.location], ['guidebook', 10, !!prof.guidebook], ['verified', 10, ver >= 2], ['reviews', 10, reviews >= 5]];
   const score = Math.round((parts.filter((x) => x[2]).reduce((a, x) => a + x[1], 0) * 100) / parts.reduce((a, x) => a + x[1], 0));
   send(res, 200, { score, missing: parts.filter((x) => !x[2]).map((x) => x[0]) });
+});
+
+// ---------- calendar sync (iCal) ----------
+A('GET', '/ical-feeds', (req, res, { db }) => send(res, 200, db.prepare('SELECT f.*, (SELECT COUNT(*) FROM blocked_ranges r WHERE r.feed_id = f.id) AS blocked FROM ical_feeds f WHERE owner_id = ?').all(req.owner.id)));
+A('POST', '/ical-feeds', roles('owner', 'manager'), (req, res, { db }) => {
+  need(req.body, 'propertyId', 'url');
+  propertyAccess(db, req, req.body.propertyId);
+  let u;
+  try { u = new URL(req.body.url); } catch { throw new HttpError(422, 'bad_url'); }
+  if (u.protocol !== 'https:') throw new HttpError(422, 'bad_url', 'https only');
+  const fid = id('feed');
+  db.prepare('INSERT INTO ical_feeds (id, owner_id, property_id, name, url) VALUES (?,?,?,?,?)').run(fid, req.owner.id, req.body.propertyId, req.body.name ?? 'OTA', u.href);
+  send(res, 201, { id: fid });
+});
+A('DELETE', '/ical-feeds/:id', roles('owner', 'manager'), (req, res, { db }) => {
+  const r = db.prepare('DELETE FROM ical_feeds WHERE id = ? AND owner_id = ?').run(req.params.id, req.owner.id);
+  if (r.changes) db.prepare('DELETE FROM blocked_ranges WHERE feed_id = ?').run(req.params.id);
+  send(res, r.changes ? 200 : 404, { ok: !!r.changes });
 });

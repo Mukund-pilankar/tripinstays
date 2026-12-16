@@ -115,3 +115,8 @@ Add-ons, food, in-stay orders and deposit refunds are requests and records. The 
 ## Trust and growth
 - `GET /growth/sources` returns leads, confirmed bookings and conversion per source, best first.
 - `GET /growth/listing/{propertyId}` returns `{score, missing}`. Weights: 15+ photos 20, video 15, price breakdown 15, policies 10, location 10, guidebook 10, both verifications 10, 5+ reviews 10.
+
+## Calendar sync (iCal)
+- `GET /ical/{propertyPublicToken}.ics` (public) lists blocking bookings with dates only and no guest details. Paste it into the OTA extranet.
+- `GET/POST /ical-feeds` `{propertyId, name, url (https)}`, `DELETE /ical-feeds/{id}`. A job runs every 15 minutes and replaces each feed's blocked ranges, recording the error on failure (for example "Link returned 404").
+- Direct bookings that overlap an OTA-blocked range get `409 overlap`.

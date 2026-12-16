@@ -33,6 +33,8 @@ CREATE TABLE IF NOT EXISTS expenses (id TEXT PRIMARY KEY, owner_id TEXT, propert
 CREATE TABLE IF NOT EXISTS payouts (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, payee TEXT, role TEXT, amount INTEGER, date TEXT, paid INTEGER DEFAULT 0, note TEXT);
 CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, kind TEXT, title TEXT, status TEXT DEFAULT 'open', priority TEXT DEFAULT 'normal', assignee TEXT, booking_id TEXT, due TEXT, checklist TEXT DEFAULT '[]', cost INTEGER);
 CREATE TABLE IF NOT EXISTS stock (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, name TEXT, qty INTEGER, low_at INTEGER DEFAULT 2);
+CREATE TABLE IF NOT EXISTS ical_feeds (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, name TEXT, url TEXT, last_sync TEXT, error TEXT);
+CREATE TABLE IF NOT EXISTS blocked_ranges (feed_id TEXT, property_id TEXT, uid TEXT, start TEXT, end TEXT, PRIMARY KEY (feed_id, uid));
 CREATE TABLE IF NOT EXISTS call_logs (id TEXT PRIMARY KEY, lead_id TEXT, agent_id TEXT, outcome TEXT, notes TEXT, at TEXT);
 `;
 

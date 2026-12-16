@@ -42,9 +42,9 @@ class FoodScreen extends ConsumerWidget {
           ]),
           ListView(children: [
             const ListTile(title: Text('To prepare'), subtitle: Text('Accepted orders not yet served')),
-            for (final e in prep.entries) ListTile(dense: true, title: Text(e.key), trailing: Text('× ${e.value}')),
+            for (final e in prep.entries) ListTile(title: Text(e.key), trailing: Text('× ${e.value}')),
             if (prep.isEmpty) const ListTile(title: Text('Nothing pending')),
-            const ListTile(dense: true, title: Text('Update order status in Requests and orders.')),
+            const ListTile(title: Text('Update order status in Requests and orders.')),
           ]),
           ListView(children: [
             for (final s in stock)

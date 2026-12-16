@@ -14,8 +14,11 @@ class _S extends ConsumerState<ChatScreen> {
   final ctrl = TextEditingController();
   @override
   Widget build(BuildContext context) {
-    final c = ref.watch(conversationsProvider).valueOrNull?.where((c) => c.id == widget.conversationId).firstOrNull;
-    if (c == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    final all = ref.watch(conversationsProvider);
+    final c = all.valueOrNull?.where((c) => c.id == widget.conversationId).firstOrNull;
+    if (c == null) {
+      return Scaffold(appBar: AppBar(), body: Center(child: all.isLoading ? const CircularProgressIndicator() : const Text('Conversation not found')));
+    }
     final open = c.windowOpen(DateTime.now());
     return Scaffold(
       appBar: AppBar(title: Text(c.guestName)),

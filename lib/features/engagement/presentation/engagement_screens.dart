@@ -53,7 +53,7 @@ class FollowUpsScreen extends ConsumerWidget {
             title: const Text('Follow-up sequence'),
             subtitle: Text('${seq?.steps.map(fmt).join(', ') ?? ''} (max ${FollowUpSequence.maxSteps} steps). Stops when the guest or you reply, or the lead is Confirmed or Lost.'),
           ),
-          for (final s in states) ListTile(dense: true, leading: const Icon(Icons.schedule_send), title: Text('Lead ${s.leadId}'), subtitle: Text(s.label)),
+          for (final s in states) ListTile(leading: const Icon(Icons.schedule_send), title: Text('Lead ${s.leadId}'), subtitle: Text(s.label)),
           const Divider(),
           ListTile(
             title: const Text('Missed-lead escalation'),
@@ -87,10 +87,10 @@ class ResponseScoreScreen extends ConsumerWidget {
           child: LockedFeature(
             requirement: engageGate,
             child: Column(children: [
-              ListTile(dense: true, title: const Text('Leads replied'), trailing: Text('${(s.pctReplied * 100).round()}%')),
-              ListTile(dense: true, title: const Text('Median first response'), trailing: Text('${s.medianFirstResponse.inMinutes} min')),
-              ListTile(dense: true, title: const Text('Followed up'), trailing: Text('${(s.pctFollowedUp * 100).round()}%')),
-              ListTile(dense: true, title: const Text('Lead to confirmed'), trailing: Text('${(s.conversion * 100).round()}%')),
+              ListTile(title: const Text('Leads replied'), trailing: Text('${(s.pctReplied * 100).round()}%')),
+              ListTile(title: const Text('Median first response'), trailing: Text('${s.medianFirstResponse.inMinutes} min')),
+              ListTile(title: const Text('Followed up'), trailing: Text('${(s.pctFollowedUp * 100).round()}%')),
+              ListTile(title: const Text('Lead to confirmed'), trailing: Text('${(s.conversion * 100).round()}%')),
               SegmentedButton<int>(
                 segments: const [ButtonSegment(value: 30, label: Text('30 days')), ButtonSegment(value: 90, label: Text('90 days'))],
                 selected: {days},

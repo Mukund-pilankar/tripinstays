@@ -52,7 +52,7 @@ class _M extends ConsumerState<MoneyScreen> {
           ),
         ),
         const Text('Recorded by you. TripInStays never handles your money.', style: TextStyle(fontStyle: FontStyle.italic)),
-        for (final c in p.byCategory.entries) ListTile(dense: true, title: Text(c.key.name), trailing: Text('₹${_inr.format(c.value)}')),
+        for (final c in p.byCategory.entries) ListTile(title: Text(c.key.name), trailing: Text('₹${_inr.format(c.value)}')),
         const Divider(),
         Text('Expenses', style: Theme.of(context).textTheme.titleMedium),
         for (final e in ex.where((e) => (prop == null || e.propertyId == prop) && e.date.month == month.month && e.date.year == month.year))
@@ -114,7 +114,7 @@ class PayoutsScreen extends StatelessWidget {
                         ref.invalidate(payoutsProvider);
                       }),
             ),
-          const ListTile(dense: true, title: Text('You pay staff directly; this is your record.')),
+          const ListTile(title: Text('You pay staff directly; this is your record.')),
         ]),
       );
 }

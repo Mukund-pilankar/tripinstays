@@ -33,7 +33,9 @@ ThemeData buildTheme() {
     headlineSmall: heads.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
     titleLarge: heads.titleLarge?.copyWith(fontWeight: FontWeight.w600),
     titleMedium: heads.titleMedium?.copyWith(fontWeight: FontWeight.w600),
-    bodySmall: body.bodySmall?.copyWith(color: Brand.muted),
+    bodyLarge: body.bodyLarge?.copyWith(fontSize: 16),
+    bodyMedium: body.bodyMedium?.copyWith(fontSize: 15),
+    bodySmall: body.bodySmall?.copyWith(color: Brand.muted, fontSize: 13),
   );
   const pill = StadiumBorder();
   const pad = EdgeInsets.symmetric(horizontal: 22, vertical: 14);
@@ -60,7 +62,8 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(backgroundColor: Brand.surface, indicatorColor: Brand.tint, elevation: 0, height: 66,
         labelTextStyle: WidgetStatePropertyAll(GoogleFonts.lato(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.navy)),
         iconTheme: const WidgetStatePropertyAll(IconThemeData(color: Brand.navy))),
-    listTileTheme: const ListTileThemeData(iconColor: Brand.navy, textColor: Brand.navy, contentPadding: EdgeInsets.symmetric(horizontal: 16)),
+    listTileTheme: ListTileThemeData(iconColor: Brand.navy, textColor: Brand.navy, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+        titleTextStyle: GoogleFonts.lato(fontSize: 15.5, fontWeight: FontWeight.w600, color: Brand.navy), subtitleTextStyle: GoogleFonts.lato(fontSize: 13.5, color: Brand.muted, height: 1.35)),
     dividerTheme: const DividerThemeData(color: Brand.line, thickness: .8, space: 24),
     switchTheme: SwitchThemeData(trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Brand.navy : Brand.line),
         thumbColor: const WidgetStatePropertyAll(Colors.white), trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent)),

@@ -63,7 +63,7 @@ class LocationScreen extends StatelessWidget {
           ListTile(title: const Text('Directions'), subtitle: Text(l.landmarks)),
           ListTile(title: const Text('Parking'), subtitle: Text('${l.parkingType}, ${l.parkingCars} cars')),
           const ListTile(title: Text('Nearby (auto-calculated, editable)')),
-          for (final n in l.nearby) ListTile(dense: true, title: Text('${n.category}: ${n.name}'), trailing: Text('${n.km} km')),
+          for (final n in l.nearby) ListTile(title: Text('${n.category}: ${n.name}'), trailing: Text('${n.km} km')),
         ]),
       );
 }
@@ -90,7 +90,7 @@ class VideoToursScreen extends StatelessWidget {
               },
             )),
         builder: (context, ref, vs) => ListView(children: [
-          const ListTile(dense: true, title: Text('Uploads are compressed on the phone before upload and show progress.')),
+          const ListTile(title: Text('Uploads are compressed on the phone before upload and show progress.')),
           for (final v in vs) ListTile(leading: const Icon(Icons.play_circle), title: Text(v.title + (v.roomName == null ? '' : ' · ${v.roomName}')), subtitle: Text(v.url)),
         ]),
       );
@@ -108,7 +108,7 @@ class TrustScreen extends ConsumerWidget {
       provider: trustProvider,
       builder: (context, ref, t) => ListView(padding: const EdgeInsets.all(12), children: [
         Card(child: ListTile(title: Text('${trustScore(t)}/100', style: Theme.of(context).textTheme.headlineMedium), subtitle: const Text('Higher scores rank higher on tripinstays.com'))),
-        for (final e in trustBreakdown(t).entries) ListTile(dense: true, title: Text(e.key), trailing: Text('${e.value}')),
+        for (final e in trustBreakdown(t).entries) ListTile(title: Text(e.key), trailing: Text('${e.value}')),
         const Divider(),
         Chip(avatar: const Icon(Icons.bolt), label: Text(responseBadge(score?.medianFirstResponse.inMinutes ?? t.medianResponseMin))),
         if (ver != null) ...[
@@ -119,7 +119,7 @@ class TrustScreen extends ConsumerWidget {
         ],
         const Divider(),
         const Text('Tips'),
-        for (final tip in trustTips(t)) ListTile(dense: true, leading: const Icon(Icons.lightbulb_outline), title: Text(tip)),
+        for (final tip in trustTips(t)) ListTile(leading: const Icon(Icons.lightbulb_outline), title: Text(tip)),
       ]),
     );
   }

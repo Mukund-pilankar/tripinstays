@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import '../../../core/api/api_service.dart';
 import '../../../core/widgets/async_list.dart';
@@ -23,7 +24,7 @@ class PlansScreen extends StatelessWidget {
             for (final a in addOns)
               Card(
                 child: ListTile(
-                  title: Text('${a.name} · ₹${a.monthlyPriceInr}/month'),
+                  title: Text('${humanize(a.name)} · ₹${a.monthlyPriceInr}/month'),
                   subtitle: Text(a.features.join(' · ')),
                   trailing: FilledButton(
                     onPressed: () async {
@@ -37,7 +38,7 @@ class PlansScreen extends StatelessWidget {
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: DataTable(
-                columns: [const DataColumn(label: Text('Feature')), for (final a in addOns) DataColumn(label: Text(a.name))],
+                columns: [const DataColumn(label: Text('Feature')), for (final a in addOns) DataColumn(label: Text(humanize(a.name)))],
                 rows: [
                   for (final f in allFeatures)
                     DataRow(cells: [

@@ -102,7 +102,7 @@ class DashboardScreen extends ConsumerWidget {
           if (score != null) tile('Response score', '${score.score}/100', '/engagement/score'),
           tile('Follow-ups running', follow.where((f) => f.stoppedBy == null).length, '/engagement/follow-ups'),
           tile('Birthdays and anniversaries this month', occasions, '/crm'),
-          if (lastSent != null) tile('Last campaign: ${lastSent.name}', '${lastSent.leads} leads, ${lastSent.bookingsRecorded} bookings', '/campaigns'),
+          if (lastSent != null) tile('Last campaign: ${humanize(lastSent.name)}', '${lastSent.leads} leads, ${lastSent.bookingsRecorded} bookings', '/campaigns'),
           if (wallet != null) tile('Message credits', wallet.balance, '/credits'),
           tile('New leads', uncontacted.length),
           tile('Follow-ups due', leads.where((l) => l.status == LeadStatus.followUp).length),

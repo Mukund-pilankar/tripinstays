@@ -26,7 +26,7 @@ class ApiException implements Exception {
 /// Thin JSON client. The data layer talks only to this, so pointing at the tripinstays.com API later
 /// means changing [apiBase] and the paths/mappers below.
 class Http {
-  static String? token;
+  static String? token = const String.fromEnvironment('API_TOKEN') == '' ? null : const String.fromEnvironment('API_TOKEN');
   static Future<dynamic> call(String method, String path, [Object? body]) async {
     final r = http.Request(method, Uri.parse('$apiBase/api/v1$path'))
       ..headers.addAll({'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'})

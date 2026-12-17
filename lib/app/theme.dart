@@ -62,7 +62,7 @@ ThemeData buildTheme() {
     navigationBarTheme: NavigationBarThemeData(backgroundColor: Brand.surface, indicatorColor: Brand.tint, elevation: 0, height: 66,
         labelTextStyle: WidgetStatePropertyAll(GoogleFonts.lato(fontSize: 12, fontWeight: FontWeight.w700, color: Brand.navy)),
         iconTheme: const WidgetStatePropertyAll(IconThemeData(color: Brand.navy))),
-    listTileTheme: ListTileThemeData(iconColor: Brand.navy, textColor: Brand.navy, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
+    listTileTheme: ListTileThemeData(tileColor: Brand.surface, shape: const Border(bottom: BorderSide(color: Brand.line, width: .8)), minVerticalPadding: 10, iconColor: Brand.navy, textColor: Brand.navy, contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 2),
         titleTextStyle: GoogleFonts.lato(fontSize: 15.5, fontWeight: FontWeight.w600, color: Brand.navy), subtitleTextStyle: GoogleFonts.lato(fontSize: 13.5, color: Brand.muted, height: 1.35)),
     dividerTheme: const DividerThemeData(color: Brand.line, thickness: .8, space: 24),
     switchTheme: SwitchThemeData(trackColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? Brand.navy : Brand.line),
@@ -101,4 +101,10 @@ class BrandCard extends StatelessWidget {
         child: Material(type: MaterialType.transparency, child: InkWell(borderRadius: BorderRadius.circular(Brand.radius), onTap: onTap,
             child: Padding(padding: padding, child: child))),
       );
+}
+
+/// "checkedIn" -> "Checked in", "follow_up" -> "Follow up": for showing enum names to owners.
+String humanize(String s) {
+  final w = s.replaceAllMapped(RegExp(r'([a-z0-9])([A-Z])'), (m) => '${m[1]} ${m[2]}').replaceAll('_', ' ').toLowerCase();
+  return w.isEmpty ? w : w[0].toUpperCase() + w.substring(1);
 }

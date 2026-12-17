@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_service.dart';
@@ -26,12 +27,12 @@ class LeadsScreen extends ConsumerWidget {
             ListTile(leading: const Icon(Icons.alarm), title: const Text('Follow-ups due'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/followups')),
           for (final l in leads)
             ListTile(
-              title: Text(l.name),
-              subtitle: Text('${l.source.name} · ${l.guests} guests${flag(l) == null ? '' : ' · ${flag(l)}'}'),
+              title: Text(humanize(l.name)),
+              subtitle: Text('${humanize(l.source.name)} · ${l.guests} guests${flag(l) == null ? '' : ' · ${flag(l)}'}'),
               onLongPress: () => context.push('/bookings/new?leadId=${l.id}'), // one-tap booking from lead
               trailing: DropdownButton<LeadStatus>(
                 value: l.status,
-                items: [for (final s in LeadStatus.values) DropdownMenuItem(value: s, child: Text(s.name))],
+                items: [for (final s in LeadStatus.values) DropdownMenuItem(value: s, child: Text(humanize(s.name)))],
                 onChanged: (s) async {
                   final api = ref.read(apiProvider);
                   final updated = await api.updateLeadStatus(l.id, s!);

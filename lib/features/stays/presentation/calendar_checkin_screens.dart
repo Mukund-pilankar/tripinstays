@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -97,7 +98,7 @@ class CheckInScreen extends ConsumerWidget {
             Card(
               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 ListTile(
-                  title: Text('${g.name} · ${g.nationality}'),
+                  title: Text('${humanize(g.name)} · ${g.nationality}'),
                   subtitle: Text(g.id == null ? 'No ID' : '${g.id!.type.name}: ${canViewIds(role) ? g.id!.masked : 'hidden for your role'}'),
                 ),
                 if (g.needsFormC)

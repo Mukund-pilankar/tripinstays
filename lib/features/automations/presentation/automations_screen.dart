@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
@@ -29,8 +30,8 @@ class AutomationsScreen extends StatelessWidget {
             ListTile(leading: const Icon(Icons.history), title: const Text('Run log'), onTap: () => context.push('/automations/log')),
             for (final r in rules)
               SwitchListTile(
-                title: Text(r.name),
-                subtitle: Text('${r.trigger.name} · after ${r.delay.inMinutes} min · ${r.action.name}'
+                title: Text(humanize(r.name)),
+                subtitle: Text('${humanize(r.trigger.name)} · after ${r.delay.inMinutes} min · ${humanize(r.action.name)}'
                     '${r.templateName == null ? '' : ' (${r.templateName})'} · quiet ${r.quietStartHour}:00–${r.quietEndHour}:00'),
                 value: r.enabled,
                 onChanged: (_) async {
@@ -52,7 +53,7 @@ class AutomationLogScreen extends StatelessWidget {
         builder: (context, ref, runs) => ListView(children: [
           for (final r in runs)
             ListTile(
-              title: Text('${r.guestName} · ${r.status.name}'),
+              title: Text('${r.guestName} · ${humanize(r.status.name)}'),
               subtitle: Text('${DateFormat.MMMd().add_jm().format(r.at)}${r.failReason == null ? '' : ' · ${r.failReason}'}'),
               leading: Icon(r.status == RunStatus.failed ? Icons.error_outline : Icons.check_circle_outline),
             ),

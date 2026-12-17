@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -25,7 +26,7 @@ class GrowthScreen extends ConsumerWidget {
         for (final s in secs) ListTile(leading: Icon(s.done ? Icons.check_circle : Icons.radio_button_unchecked), title: Text('${s.label} (+${s.points})'), subtitle: s.done ? null : Text(s.tip)),
         const Divider(),
         Text('Where your bookings come from', style: Theme.of(context).textTheme.titleMedium),
-        for (final s in sourceStats(leads)) ListTile(title: Text(s.source.name), subtitle: Text('${s.leads} leads · ${s.confirmed} confirmed'), trailing: Text('${(s.conversion * 100).round()}%')),
+        for (final s in sourceStats(leads)) ListTile(title: Text(humanize(s.source.name)), subtitle: Text('${s.leads} leads · ${s.confirmed} confirmed'), trailing: Text('${(s.conversion * 100).round()}%')),
         const Divider(),
         Text('Promotion kit', style: Theme.of(context).textTheme.titleMedium),
         ListTile(title: Text(promo), trailing: IconButton(icon: const Icon(Icons.copy), onPressed: () {

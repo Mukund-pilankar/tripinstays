@@ -44,7 +44,7 @@ const views = {
     const [p, ex, ps] = await Promise.all([api('/reports/pnl?month=' + month), api('/expenses'), api('/properties')]);
     return `<div class="oa-grid">${stat('Collected · ' + month, inr(p.income))}${stat('Expenses · ' + month, inr(p.expenses))}${stat('Profit · ' + month, inr(p.profit))}</div>`
       + card(`<h5>Add expense</h5><div class="oa-row"><select class="form-select" id="xp"><option value="">All properties</option>${opts(ps)}</select>
-        <select class="form-select" id="xc">${['Cleaning', 'Laundry', 'Electricity', 'Water', 'Staff', 'Repairs', 'Groceries', 'Marketing', 'Other'].map((c) => `<option>${c}</option>`).join('')}</select>
+        <select class="form-select" id="xc">${[['cleaning','Cleaning'],['laundry','Laundry'],['utilities','Electricity & water'],['salaries','Staff salaries'],['maintenance','Repairs'],['groceries','Groceries'],['marketing','Marketing'],['taxes','Taxes'],['rent','Rent'],['other','Other']].map(([v, l]) => `<option value="${v}">${l}</option>`).join('')}</select>
         <input class="form-control" id="xa" type="number" placeholder="Amount ₹"><input class="form-control" id="xd" type="date" value="${today}"><input class="form-control" id="xn" placeholder="Note">${btn('xsave', 'Add')}</div><p id="xe" class="oa-err"></p>`)
       + card(`<div class="d-flex justify-content-between align-items-center mb-2"><h5 class="m-0">Expenses</h5>${btn('csv', 'Export CSV', 'outline')}</div>`
         + table(['Date', 'Category', 'Amount', 'Note', ''], ex.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.category)}</td><td>${inr(e.amount)}</td><td>${esc(e.note)}</td><td><button class="op-btn op-btn-ghost op-btn-sm" data-delx="${esc(e.id)}">Delete</button></td></tr>`), 'No expenses yet'));

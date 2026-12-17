@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -52,14 +53,14 @@ class _M extends ConsumerState<MoneyScreen> {
           ),
         ),
         const Text('Recorded by you. TripInStays never handles your money.', style: TextStyle(fontStyle: FontStyle.italic)),
-        for (final c in p.byCategory.entries) ListTile(title: Text(c.key.name), trailing: Text('₹${_inr.format(c.value)}')),
+        for (final c in p.byCategory.entries) ListTile(title: Text(humanize(c.key.name)), trailing: Text('₹${_inr.format(c.value)}')),
         const Divider(),
         Text('Expenses', style: Theme.of(context).textTheme.titleMedium),
         for (final e in ex.where((e) => (prop == null || e.propertyId == prop) && e.date.month == month.month && e.date.year == month.year))
           ListTile(
             leading: Icon(e.receiptPhotoUrl == null ? Icons.receipt_outlined : Icons.receipt),
-            title: Text('${e.category.name} · ₹${_inr.format(e.amount)}'),
-            subtitle: Text('${DateFormat('d MMM').format(e.date)} · ${_props[e.propertyId]} · ${e.mode} ${e.note}'),
+            title: Text('${humanize(e.category.name)} · ₹${_inr.format(e.amount)}'),
+            subtitle: Text('${DateFormat('d MMM').format(e.date)} · ${_props[e.propertyId] ?? 'All properties'} · ${e.mode} ${e.note}'),
           ),
       ]),
     );
@@ -77,7 +78,7 @@ class _M extends ConsumerState<MoneyScreen> {
           title: const Text('Record expense'),
           content: Column(mainAxisSize: MainAxisSize.min, children: [
             TextField(controller: amt, decoration: const InputDecoration(labelText: 'Amount ₹'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
-            DropdownButtonFormField(value: cat, items: [for (final x in ExpenseCategory.values) DropdownMenuItem(value: x, child: Text(x.name))], onChanged: (v) => cat = v!),
+            DropdownButtonFormField(value: cat, items: [for (final x in ExpenseCategory.values) DropdownMenuItem(value: x, child: Text(humanize(x.name)))], onChanged: (v) => cat = v!),
             DropdownButtonFormField(value: p, items: const [DropdownMenuItem(value: 'p1', child: Text('Lonavala Villa')), DropdownMenuItem(value: 'p2', child: Text('Alibaug Cottage'))], onChanged: (v) => p = v!),
             TextField(controller: note, decoration: const InputDecoration(labelText: 'Note')),
             CheckboxListTile(value: receipt, title: const Text('Attach receipt photo'), secondary: const Icon(Icons.camera_alt), onChanged: (v) => set(() => receipt = v!)),
@@ -103,8 +104,8 @@ class PayoutsScreen extends StatelessWidget {
         builder: (context, ref, ps) => ListView(children: [
           for (final p in ps)
             ListTile(
-              title: Text('${p.payee} (${p.role.name}) · ₹${_inr.format(p.amount)}'),
-              subtitle: Text('${_props[p.propertyId]} · ${DateFormat('d MMM').format(p.date)}'),
+              title: Text('${p.payee} (${humanize(p.role.name)}) · ₹${_inr.format(p.amount)}'),
+              subtitle: Text('${_props[p.propertyId] ?? 'Property'} · ${DateFormat('d MMM').format(p.date)}'),
               trailing: p.paid
                   ? const Chip(label: Text('Paid'))
                   : TextButton(

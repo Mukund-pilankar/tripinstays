@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
@@ -16,7 +17,7 @@ class CatalogScreen extends StatelessWidget {
           const ListTile(title: Text('Guests request these; they pay you directly at the property.')),
           for (final i in xs)
             ListTile(
-              title: Text('${i.name}${i.mealType == null ? '' : ' (${i.mealType!.name})'}'),
+              title: Text('${humanize(i.name)}${i.mealType == null ? '' : ' (${i.mealType!.name})'}'),
               subtitle: Text('${i.category} · ${i.leadTimeHours}h notice'),
               trailing: Text('₹${i.priceInr}'),
             ),
@@ -41,7 +42,7 @@ class OrdersScreen extends StatelessWidget {
             for (final o in os.where((o) => !o.inStay))
               ListTile(
                 title: Text('${o.guestName}: ${o.qty} × ${o.itemName}'),
-                subtitle: Text('₹${o.total} · ${o.status.name} · added to booking when accepted'),
+                subtitle: Text('₹${o.total} · ${humanize(o.status.name)} · added to booking when accepted'),
                 trailing: o.status != RequestStatus.pending
                     ? null
                     : Wrap(children: [
@@ -56,7 +57,7 @@ class OrdersScreen extends StatelessWidget {
                 subtitle: Text('₹${o.total} added to extra charges'),
                 trailing: DropdownButton<OrderStatus>(
                   value: o.orderStatus,
-                  items: [for (final s in OrderStatus.values) DropdownMenuItem(value: s, child: Text(s.name))],
+                  items: [for (final s in OrderStatus.values) DropdownMenuItem(value: s, child: Text(humanize(s.name)))],
                   onChanged: (s) => upd(o.copyWith(orderStatus: s)),
                 ),
               ),
@@ -77,7 +78,7 @@ class GuidebookScreen extends StatelessWidget {
           ListTile(title: const Text('House rules'), subtitle: Text(g.houseRules)),
           for (final h in g.howTos.entries) ListTile(title: Text('How to: ${h.key}'), subtitle: Text(h.value)),
           ListTile(title: const Text('Check-out'), subtitle: Text(g.checkoutSteps)),
-          for (final p in g.eatVisit) ListTile(title: Text('${p.category}: ${p.name}'), trailing: Text('${p.km} km')),
+          for (final p in g.eatVisit) ListTile(title: Text('${p.category}: ${humanize(p.name)}'), trailing: Text('${p.km} km')),
           const Divider(),
           Text('Emergency and safety', style: Theme.of(context).textTheme.titleMedium),
           for (final e in g.emergency.entries) ListTile(leading: const Icon(Icons.emergency), title: Text(e.key), subtitle: Text(e.value)),

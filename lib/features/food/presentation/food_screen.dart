@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,8 +32,8 @@ class FoodScreen extends ConsumerWidget {
             ),
             for (final m in menu)
               SwitchListTile(
-                title: Text('${m.name} · ₹${m.priceInr}'),
-                subtitle: Text('${m.slot.name} · ${m.type.name}'),
+                title: Text('${humanize(m.name)} · ₹${m.priceInr}'),
+                subtitle: Text('${humanize(m.slot.name)} · ${humanize(m.type.name)}'),
                 value: m.available,
                 onChanged: (_) async {
                   await api.saveMenuItem(m.toggled());
@@ -50,7 +51,7 @@ class FoodScreen extends ConsumerWidget {
             for (final s in stock)
               ListTile(
                 leading: Icon(s.low ? Icons.warning_amber : Icons.inventory_2, color: s.low ? Colors.orange : null),
-                title: Text(s.name),
+                title: Text(humanize(s.name)),
                 subtitle: Text(s.low ? 'Low stock' : 'In stock'),
                 trailing: Row(mainAxisSize: MainAxisSize.min, children: [
                   IconButton(icon: const Icon(Icons.remove), onPressed: () async { await api.saveStock(s.adjust(-1)); ref.invalidate(stockProvider); }),

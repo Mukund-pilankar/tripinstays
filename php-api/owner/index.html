@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Owner dashboard · TripInStays</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Lato:wght@400;700&family=Roboto:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#002D62;--bg:#F3F7FB;--line:#D5E0EC;--tint:#DCE8F4;--muted:#5A6573;--green:#3D9A1F;--on:#F8FBFE}
+*{box-sizing:border-box}body{margin:0;font:15px Lato,system-ui,sans-serif;background:var(--bg);color:var(--navy)}
+h1,h2,h3{font-family:Roboto,system-ui,sans-serif;margin:0 0 12px}h1{font-size:24px}h2{font-size:18px}
+.wrap{display:flex;min-height:100vh}nav{width:230px;background:#fff;border-right:1px solid var(--line);padding:20px 12px;position:sticky;top:0;height:100vh}
+.brand{font:800 22px Roboto;margin:0 8px 20px}.brand b{color:var(--green)}
+nav a{display:block;padding:10px 12px;border-radius:999px;color:var(--navy);text-decoration:none;font-weight:700;margin:2px 0;cursor:pointer}
+nav a.on,nav a:hover{background:var(--tint)}main{flex:1;padding:24px;max-width:1100px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px;box-shadow:0 1px 2px rgba(0,45,98,.04),0 12px 32px rgba(0,45,98,.05)}
+.big{font:700 26px Roboto}.muted{color:var(--muted);font-size:13px}.hero{background:var(--navy);color:var(--on);border:0}
+table{width:100%;border-collapse:collapse}td,th{padding:10px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{color:var(--muted);font-size:12px;text-transform:uppercase}
+button,.btn{background:var(--navy);color:var(--on);border:0;border-radius:999px;padding:10px 18px;font:700 14px Lato;cursor:pointer}
+button.ghost{background:transparent;color:var(--navy);border:1px solid var(--navy)}input,select{padding:10px 12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
+.chip{display:inline-block;padding:3px 10px;border-radius:999px;background:var(--tint);font-size:12px;font-weight:700}
+.login{max-width:380px;margin:12vh auto}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.msg{padding:8px 12px;border-radius:12px;margin:4px 0;max-width:70%}
+.in{background:#fff;border:1px solid var(--line)}.out{background:var(--tint);margin-left:auto}.err{color:#b00020}
+@media(max-width:760px){nav{display:none}main{padding:14px}}
+</style></head>
+<body><div id="app"></div>
+<script>
+const API = location.pathname.replace(/\/owner\/?.*$/, '') + '/api/v1';
+const $ = (s) => document.querySelector(s);
+const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
+const inr = (n) => '₹' + Number(n || 0).toLocaleString('en-IN');
+const today = new Date().toISOString().slice(0, 10);
+let tok = localStorage.getItem('tis_tok');
+async function api(path, opts = {}) {
+  const r = await fetch(API + path, { ...opts, headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + tok }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+  if (r.status === 401 && tok) { localStorage.removeItem('tis_tok'); tok = null; render(); throw new Error('Please log in again'); }
+  const ct = r.headers.get('content-type') || '';
+  const data = ct.includes('json') ? await r.json() : await r.text();
+  if (!r.ok) throw new Error(data.error || r.status);
+  return data;
+}
+const pages = { dashboard: 'Dashboard', leads: 'Leads', inbox: 'Messages', bookings: 'Bookings', money: 'Money', tasks: 'Tasks', calendar: 'Calendar sync', reviews: 'Reviews' };
+let page = location.hash.slice(1) || 'dashboard';
+window.onhashchange = () => { page = location.hash.slice(1) || 'dashboard'; render(); };
+const statuses = ['new', 'contacted', 'closed'];
+
+function loginView() {
+  $('#app').innerHTML = `<div class="login card"><div class="brand">TripIn<b>Stays</b></div><h2>Owner sign in</h2>
+  <p class="muted">Use the mobile number of your owner account.</p><div class="row"><input id="ph" placeholder="Mobile number" style="flex:1"><button id="send">Send OTP</button></div>
+  <div class="row" style="margin-top:10px"><input id="otp" placeholder="OTP" style="flex:1"><button id="ver">Verify</button></div>
+  <p class="muted" style="margin-top:14px">or email and password</p><div class="row"><input id="em" placeholder="Email" style="flex:1"><input id="pw" type="password" placeholder="Password" style="flex:1"><button id="pwb">Sign in</button></div><p id="e" class="err"></p></div>`;
+  const ok = (r) => { tok = r.token; localStorage.setItem('tis_tok', tok); render(); };
+  const err = (x) => { $('#e').textContent = x.message; };
+  $('#send').onclick = () => api('/auth/otp', { method: 'POST', body: { phone: $('#ph').value } }).then(() => { $('#e').textContent = 'OTP sent'; }, err);
+  $('#ver').onclick = () => api('/auth/verify', { method: 'POST', body: { phone: $('#ph').value, code: $('#otp').value } }).then(ok, err);
+  $('#pwb').onclick = () => api('/auth/password', { method: 'POST', body: { email: $('#em').value, password: $('#pw').value } }).then(ok, err);
+}
+const opts = (ps) => ps.map((p) => `<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('');
+
+const views = {
+  async dashboard() {
+    const [d, pnl, tasks] = await Promise.all([api('/dashboard'), api('/reports/pnl'), api('/tasks')]);
+    return `<h1>Dashboard</h1><div class="card hero" style="margin-bottom:12px"><h2 style="color:var(--on)">Upcoming stays</h2>
+      ${d.upcoming.map((b) => `${esc(b.guest_name)} · ${esc(b.check_in)} → ${esc(b.check_out)}`).join('<br>') || 'None yet'}</div>
+      <div class="grid">${[['New leads', d.newLeads], ['Leads in 30 days', d.leads30], ['Listing views', d.views], ['Balance due', inr(d.dues.reduce((s, x) => s + x.due, 0))], ['Open tasks', tasks.filter((t) => t.status !== 'done').length], ['Profit this month', inr(pnl.profit)]]
+        .map(([k, v]) => `<div class="card"><div class="big">${esc(v)}</div><div class="muted">${k}</div></div>`).join('')}</div>`;
+  },
+  async leads() {
+    const ls = await api('/leads');
+    return `<h1>Leads</h1><div class="card"><table><tr><th>Name</th><th>Phone</th><th>Property</th><th>Dates</th><th>Received</th><th>Status</th></tr>${ls.map((l) => `<tr><td>${esc(l.name)}</td>
+      <td><a href="https://wa.me/91${esc(String(l.phone).slice(-10))}" target="_blank">${esc(l.phone)}</a></td><td>${esc(l.property)}</td><td>${esc(l.check_in ?? '')} ${l.check_out ? '→ ' + esc(l.check_out) : ''}</td><td>${esc(l.created_at)}</td>
+      <td><select data-lead="${esc(l.id)}">${statuses.map((s) => `<option ${s === l.status ? 'selected' : ''}>${s}</option>`).join('')}</select></td></tr>`).join('') || '<tr><td colspan=6 class="muted">No leads yet</td></tr>'}</table></div>`;
+  },
+  async inbox() {
+    const cs = await api('/wa/conversations');
+    return `<h1>Messages</h1><div class="card" style="margin-bottom:12px"><div class="row"><input id="mp" placeholder="Guest mobile"><input id="mt" placeholder="Message" style="flex:1"><button id="msend">Send on WhatsApp</button></div></div>
+      ${cs.map((c) => `<div class="card" style="margin-bottom:10px"><h3>${esc(c.guest_name || c.guest_phone)} <span class="muted">${esc(c.guest_phone)} · ${esc(c.count)} messages · ${esc(c.last_at)}</span></h3></div>`).join('') || '<p class="muted">No messages yet.</p>'}`;
+  },
+  async bookings() {
+    const [bs, ps] = await Promise.all([api('/bookings'), api('/properties')]);
+    return `<h1>Bookings</h1><p class="muted">Recorded by you, collected directly by you. TripInStays takes no booking, payment or commission.</p>
+      <div class="card" style="margin-bottom:12px"><h2>Record a booking</h2><div class="row">
+      <select id="bp">${opts(ps)}</select><input id="bn" placeholder="Guest name"><input id="bph" placeholder="Guest mobile">
+      <input id="bi" type="date"><input id="bo" type="date"><input id="br" type="number" placeholder="Total ₹"><button id="bsave">Save</button></div><p id="be" class="err"></p></div>
+      <div class="card"><table><tr><th>Guest</th><th>Property</th><th>Dates</th><th>Status</th><th>Total</th><th>Paid</th><th></th></tr>${bs.map((b) => `<tr>
+      <td>${esc(b.guest_name)}</td><td>${esc(b.property)}</td><td>${esc(b.check_in)} → ${esc(b.check_out)}</td><td><span class="chip">${esc(b.status)}</span></td><td>${inr(b.amount)}</td><td>${inr(b.paid)}</td>
+      <td><button class="ghost" data-pay="${esc(b.id)}">Record payment</button></td></tr>`).join('') || '<tr><td colspan=7 class="muted">No bookings yet</td></tr>'}</table></div>`;
+  },
+  async money() {
+    const month = today.slice(0, 7);
+    const [p, ex, ps] = await Promise.all([api('/reports/pnl?month=' + month), api('/expenses'), api('/properties')]);
+    return `<h1>Money</h1><div class="grid">${[['Collected', p.income], ['Expenses', p.expenses], ['Profit', p.profit]].map(([k, v]) => `<div class="card"><div class="big">${inr(v)}</div><div class="muted">${k} · ${month}</div></div>`).join('')}</div>
+      <div class="card" style="margin-top:12px"><h2>Add expense</h2><div class="row"><select id="xp"><option value="">All properties</option>${opts(ps)}</select>
+      <select id="xc">${['Cleaning', 'Laundry', 'Electricity', 'Water', 'Staff', 'Repairs', 'Groceries', 'Marketing', 'Other'].map((c) => `<option>${c}</option>`).join('')}</select>
+      <input id="xa" type="number" placeholder="Amount ₹"><input id="xd" type="date" value="${today}"><input id="xn" placeholder="Note"><button id="xsave">Add</button></div><p id="xe" class="err"></p></div>
+      <div class="card" style="margin-top:12px"><div class="row" style="justify-content:space-between"><h2>Expenses</h2><a class="btn" href="#" id="csv">Export CSV</a></div>
+      <table><tr><th>Date</th><th>Category</th><th>Amount</th><th>Note</th></tr>${ex.map((e) => `<tr><td>${esc(e.date)}</td><td>${esc(e.category)}</td><td>${inr(e.amount)}</td><td>${esc(e.note)}</td></tr>`).join('')}</table></div>`;
+  },
+  async tasks() {
+    const ts = await api('/tasks');
+    return `<h1>Tasks</h1><div class="card" style="margin-bottom:12px"><div class="row"><input id="tt" placeholder="Task, e.g. Deep clean before Friday" style="flex:1"><input id="td" type="date"><button id="tsave">Add</button></div></div>
+      <div class="card"><table><tr><th>Task</th><th>Due</th><th>Status</th></tr>${ts.map((t) => `<tr><td>${esc(t.title)}</td><td>${esc(t.due ?? '')}</td>
+      <td><label><input type="checkbox" data-task="${esc(t.id)}" ${t.status === 'done' ? 'checked' : ''}> done</label></td></tr>`).join('') || '<tr><td colspan=3 class="muted">No tasks</td></tr>'}</table></div>`;
+  },
+  async calendar() {
+    const [fs, ps] = await Promise.all([api('/ical-feeds'), api('/properties')]);
+    return `<h1>Calendar sync</h1><p class="muted">Paste the iCal export link from Airbnb, Booking.com or MakeMyTrip. Booked dates are blocked here. No guest details are stored.</p>
+      <div class="card" style="margin-bottom:12px"><div class="row"><select id="cp">${opts(ps)}</select><input id="cn" placeholder="Airbnb"><input id="cu" placeholder="https://…ics" style="flex:1"><button id="csave">Add</button><button class="ghost" id="csync">Sync now</button></div><p id="ce" class="err"></p></div>
+      <div class="card"><table><tr><th>Calendar</th><th>Last sync</th><th>Blocked stays</th><th>Error</th></tr>${fs.map((f) => `<tr><td>${esc(f.name)}</td><td>${esc(f.last_sync ?? '—')}</td><td>${esc(f.blocked)}</td><td class="err">${esc(f.error ?? '')}</td></tr>`).join('') || '<tr><td colspan=4 class="muted">No calendars added yet.</td></tr>'}</table></div>`;
+  },
+  async reviews() {
+    const rs = await api('/reviews');
+    return `<h1>Reviews</h1>${rs.map((r) => `<div class="card" style="margin-bottom:10px"><b>${esc(r.guest_name)}</b> · ${esc(r.property)} · ${'★'.repeat(r.stars)}${'☆'.repeat(5 - r.stars)} <p>${esc(r.text)}</p>
+      ${r.owner_reply ? `<p class="muted">You: ${esc(r.owner_reply)}</p>` : ''}<button class="ghost" data-reply="${esc(r.id)}">Reply</button></div>`).join('') || '<p class="muted">No reviews yet.</p>'}`;
+  },
+};
+
+const on = (id, fn) => { const el = $(id); if (el) el.onclick = fn; };
+async function render() {
+  if (!tok) return loginView();
+  $('#app').innerHTML = `<div class="wrap"><nav><div class="brand">TripIn<b>Stays</b></div>${Object.entries(pages).map(([k, v]) => `<a href="#${k}" class="${k === page ? 'on' : ''}">${v}</a>`).join('')}
+    <a id="out">Sign out</a></nav><main id="main"><p class="muted">Loading…</p></main></div>`;
+  $('#out').onclick = () => { localStorage.removeItem('tis_tok'); tok = null; render(); };
+  try { $('#main').innerHTML = await (views[page] ?? views.dashboard)(); } catch (x) { $('#main').innerHTML = `<p class="err">${esc(x.message)}</p>`; return; }
+  const act = (errId, p) => p.then(render, (x) => { $(errId).textContent = x.message; });
+  document.querySelectorAll('[data-lead]').forEach((s) => s.onchange = () => api('/leads/' + s.dataset.lead, { method: 'PATCH', body: { status: s.value } }));
+  document.querySelectorAll('[data-task]').forEach((c) => c.onchange = () => api('/tasks/' + c.dataset.task, { method: 'PATCH', body: { status: c.checked ? 'done' : 'open' } }));
+  document.querySelectorAll('[data-pay]').forEach((b) => b.onclick = async () => {
+    const amount = prompt('Amount you received (₹). This only records it.'); if (!amount) return;
+    await api('/bookings/' + b.dataset.pay + '/payments', { method: 'POST', body: { amount: Number(amount), method: 'upi' } }); render();
+  });
+  document.querySelectorAll('[data-reply]').forEach((b) => b.onclick = async () => {
+    const reply = prompt('Your reply'); if (!reply) return;
+    await api('/reviews/' + b.dataset.reply + '/reply', { method: 'POST', body: { reply } }); render();
+  });
+  on('#bsave', () => act('#be', api('/bookings', { method: 'POST', body: { propertyId: $('#bp').value, guestName: $('#bn').value, guestPhone: $('#bph').value, checkIn: $('#bi').value, checkOut: $('#bo').value, amount: Number($('#br').value || 0) } })));
+  on('#xsave', () => act('#xe', api('/expenses', { method: 'POST', body: { propertyId: $('#xp').value || null, category: $('#xc').value, amount: Number($('#xa').value), date: $('#xd').value, note: $('#xn').value } })));
+  on('#tsave', () => api('/tasks', { method: 'POST', body: { title: $('#tt').value, due: $('#td').value || null } }).then(render));
+  on('#csave', () => act('#ce', api('/ical-feeds', { method: 'POST', body: { propertyId: $('#cp').value, name: $('#cn').value || 'Calendar', url: $('#cu').value } })));
+  on('#csync', () => api('/ical-feeds/sync', { method: 'POST' }).then(render));
+  on('#msend', async () => { const r = await api('/wa/send', { method: 'POST', body: { guestPhone: $('#mp').value, text: $('#mt').value } }); window.open(r.whatsappLink, '_blank'); render(); });
+  on('#csv', async () => { const t = await api('/reports/expenses.csv'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'expenses.csv'; a.click(); });
+}
+render();
+</script></body></html>

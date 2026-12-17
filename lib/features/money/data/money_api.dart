@@ -46,11 +46,20 @@ extension _Let<T> on T {
 }
 
 class HttpMoneyApi extends MockMoneyApi {
+  final _payouts = <Payout>[];
+  @override
+  Future<List<Payout>> payouts() async => List.of(_payouts); // staff payouts are not on the server yet; no sample data in live mode
+  @override
+  Future<Payout> savePayout(Payout p) async {
+    _payouts.removeWhere((x) => x.id == p.id);
+    _payouts.add(p);
+    return p;
+  }
   @override
   Future<List<Expense>> expenses() async => [
         for (final e in await Http.call('GET', '/expenses') as List)
-          Expense(id: e['id'], propertyId: e['property_id'], category: ExpenseCategory.values.where((c) => c.name == e['category']).firstOrNull ?? ExpenseCategory.other,
-              amount: (e['amount'] as num).toInt(), date: DateTime.parse(e['date']), mode: e['mode'] ?? 'cash', note: e['note'] ?? '', receiptPhotoUrl: e['has_receipt'] == 1 ? 'stored' : null),
+          Expense(id: '${e['id']}', propertyId: '${e['property_id'] ?? ''}', category: ExpenseCategory.values.where((c) => c.name == '${e['category']}'.toLowerCase()).firstOrNull ?? ExpenseCategory.other,
+              amount: num0(e['amount']), date: DateTime.parse(e['date']), note: e['note'] ?? ''),
       ];
   @override
   Future<Expense> addExpense(Expense e) async {

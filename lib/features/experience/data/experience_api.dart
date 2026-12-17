@@ -1,3 +1,5 @@
+import '../../../core/api/http_api.dart';
+import '../../../core/api/live_records.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/experience.dart';
 
@@ -116,7 +118,7 @@ class MockExperienceApi implements ExperienceApi {
   Future<RepeatOffer> saveRepeatOffer(RepeatOffer o) => _d(_offer = o);
 }
 
-final experienceApiProvider = Provider<ExperienceApi>((_) => MockExperienceApi());
+final experienceApiProvider = Provider<ExperienceApi>((_) => useRealApi ? HttpExperienceApi() : MockExperienceApi());
 final priceProvider = FutureProvider((ref) => ref.watch(experienceApiProvider).price('p1'));
 final policiesProvider = FutureProvider((ref) => ref.watch(experienceApiProvider).policies('p1'));
 final locationProvider = FutureProvider((ref) => ref.watch(experienceApiProvider).location('p1'));

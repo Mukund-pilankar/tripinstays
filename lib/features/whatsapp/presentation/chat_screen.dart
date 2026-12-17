@@ -2,6 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_service.dart';
 import 'wa_providers.dart';
+import '../../../core/api/http_api.dart';
+import '../../leads/presentation/followups.dart';
+import '../../leads/presentation/leads_providers.dart';
 
 class ChatScreen extends ConsumerStatefulWidget {
   final String conversationId;
@@ -21,7 +24,25 @@ class _S extends ConsumerState<ChatScreen> {
     }
     final open = c.windowOpen(DateTime.now());
     return Scaffold(
-      appBar: AppBar(title: Text(c.guestName)),
+      appBar: AppBar(title: Text(c.guestName), actions: [
+        if (useRealApi)
+          IconButton(
+            tooltip: 'Save as lead and add follow-up',
+            icon: const Icon(Icons.person_add_alt_1),
+            onPressed: () async {
+              final m = ScaffoldMessenger.of(context);
+              try {
+                final leadId = await FollowUps.saveChatAsLead(c.guestPhone);
+                ref.invalidate(leadsProvider);
+                if (!context.mounted) return;
+                final added = await showFollowUpDialog(context, leadId);
+                m.showSnackBar(SnackBar(content: Text(added ? 'Saved as lead with follow-up' : 'Saved as lead #$leadId')));
+              } catch (e) {
+                m.showSnackBar(SnackBar(content: Text('$e')));
+              }
+            },
+          ),
+      ]),
       body: Column(children: [
         MaterialBanner(
           content: Text(open ? '24-hour window open: free-form replies allowed' : 'Window closed: only approved templates can be sent'),

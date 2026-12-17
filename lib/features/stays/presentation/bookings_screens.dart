@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -38,13 +39,13 @@ class _BS extends ConsumerState<BookingsScreen> {
         builder: (context, ref, bs) => ListView(children: [
           const ListTile(leading: Icon(Icons.info_outline), title: Text('$recordedCopy. TripInStays takes no booking, payment or commission.')),
           Wrap(spacing: 6, children: [
-            for (final s in BookingStatus.values) FilterChip(label: Text(s.name), selected: filter == s, onSelected: (v) => setState(() => filter = v ? s : null)),
+            for (final s in BookingStatus.values) FilterChip(label: Text(humanize(s.name)), selected: filter == s, onSelected: (v) => setState(() => filter = v ? s : null)),
           ]),
           for (final b in bs.where((b) => filter == null || b.status == filter))
             ListTile(
               leading: CircleAvatar(backgroundColor: statusColor(b.status), radius: 6),
               title: Text('${b.guestName} · ${_d.format(b.checkIn)}–${_d.format(b.checkOut)}'),
-              subtitle: Text('${b.propertyId} · ${b.status.name} · balance ₹${b.balance}'),
+              subtitle: Text('${b.propertyId} · ${humanize(b.status.name)} · balance ₹${b.balance}'),
               onTap: () => context.push('/bookings/${b.id}'),
             ),
         ]),
@@ -137,7 +138,7 @@ class _NB extends ConsumerState<NewBookingScreen> {
           TextField(controller: rent, decoration: const InputDecoration(labelText: 'Room rent ₹'), keyboardType: TextInputType.number),
           TextField(controller: advance, decoration: const InputDecoration(labelText: 'Advance received ₹', helperText: recordedCopy), keyboardType: TextInputType.number),
           DropdownButtonFormField(value: status, decoration: const InputDecoration(labelText: 'Status'),
-              items: [for (final s in [BookingStatus.tentative, BookingStatus.confirmed]) DropdownMenuItem(value: s, child: Text(s.name))], onChanged: (v) => status = v!),
+              items: [for (final s in [BookingStatus.tentative, BookingStatus.confirmed]) DropdownMenuItem(value: s, child: Text(humanize(s.name)))], onChanged: (v) => status = v!),
           if (error != null) Padding(padding: const EdgeInsets.all(8), child: Text(error!, style: const TextStyle(color: Colors.red))),
           const SizedBox(height: 16),
           FilledButton(onPressed: save, child: const Text('Save')),
@@ -174,7 +175,7 @@ class BookingDetailScreen extends ConsumerWidget {
       appBar: AppBar(title: Text(b.guestName)),
       body: ListView(padding: const EdgeInsets.all(12), children: [
         Text('${b.propertyId}${b.unit == null ? ' (whole villa)' : ' · ${b.unit}'} · ${_d.format(b.checkIn)}–${_d.format(b.checkOut)} · ${b.nights} nights'),
-        Text('${b.adults} adults, ${b.children} children, ${b.pets} pets · ${b.source.name} · ${b.status.name}'),
+        Text('${b.adults} adults, ${b.children} children, ${b.pets} pets · ${humanize(b.source.name)} · ${humanize(b.status.name)}'),
         const Divider(),
         Text('Rent ₹${b.rate.roomRent} · extra ₹${b.rate.extraPerson} · food ₹${b.rate.food} · add-ons ₹${b.rate.addOns} · discount ₹${b.rate.discount} · taxes ₹${b.rate.taxes}'),
         Text('Total ₹${b.total} · paid ₹${b.paid} · balance ₹${b.balance} · deposit ₹${b.securityDeposit}', style: Theme.of(context).textTheme.titleMedium),
@@ -197,7 +198,7 @@ class BookingDetailScreen extends ConsumerWidget {
         const Divider(),
         const Text('Payments'),
         for (final p in b.payments)
-          ListTile(title: Text('${p.isRefund ? 'Refund' : 'Received'} ₹${p.amount} · ${p.mode.name}'), subtitle: Text('${_d.format(p.at)} ${p.reference ?? ''} ${p.receivedBy ?? ''}')),
+          ListTile(title: Text('${p.isRefund ? 'Refund' : 'Received'} ₹${p.amount} · ${humanize(p.mode.name)}'), subtitle: Text('${_d.format(p.at)} ${p.reference ?? ''} ${p.receivedBy ?? ''}')),
         const Text('Reminders'),
         for (final r in reminderDates(b)) ListTile(leading: const Icon(Icons.alarm), title: Text('Balance reminder on ${_d.format(r)} with your UPI ID')),
         const Text('Timeline'),
@@ -215,7 +216,7 @@ class BookingDetailScreen extends ConsumerWidget {
         title: Text(refund ? 'Record refund' : 'Record payment received'),
         content: Column(mainAxisSize: MainAxisSize.min, children: [
           TextField(controller: amt, decoration: const InputDecoration(labelText: 'Amount ₹'), keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly]),
-          DropdownButtonFormField(value: mode, items: [for (final m in PayMode.values) DropdownMenuItem(value: m, child: Text(m.name))], onChanged: (v) => mode = v!),
+          DropdownButtonFormField(value: mode, items: [for (final m in PayMode.values) DropdownMenuItem(value: m, child: Text(humanize(m.name)))], onChanged: (v) => mode = v!),
           TextField(controller: refCtl, decoration: const InputDecoration(labelText: 'Reference no.')),
           const Text(recordedCopy),
         ]),
@@ -247,7 +248,7 @@ class InvoicesScreen extends StatelessWidget {
   const InvoicesScreen({super.key});
   static String toCsv(List<Invoice> xs) => [
         'Number,Date,Kind,SAC,Taxable,CGST,SGST,IGST,Total',
-        for (final i in xs) '${i.number},${DateFormat('yyyy-MM-dd').format(i.date)},${i.kind.name},${Invoice.sac},${i.taxable},${i.cgst},${i.sgst},${i.igst},${i.total}',
+        for (final i in xs) '${i.number},${DateFormat('yyyy-MM-dd').format(i.date)},${humanize(i.kind.name)},${Invoice.sac},${i.taxable},${i.cgst},${i.sgst},${i.igst},${i.total}',
       ].join('\n');
   @override
   Widget build(BuildContext context) => AsyncScreen<List<Invoice>>(
@@ -263,7 +264,7 @@ class InvoicesScreen extends StatelessWidget {
               },
             )),
         builder: (context, ref, xs) => ListView(children: [
-          for (final i in xs) ListTile(title: Text(i.number), subtitle: Text('${i.kind.name} · taxable ₹${i.taxable} · CGST ${i.cgst} SGST ${i.sgst} IGST ${i.igst}'), trailing: Text('₹${i.total}')),
+          for (final i in xs) ListTile(title: Text(i.number), subtitle: Text('${humanize(i.kind.name)} · taxable ₹${i.taxable} · CGST ${i.cgst} SGST ${i.sgst} IGST ${i.igst}'), trailing: Text('₹${i.total}')),
         ]),
       );
 }

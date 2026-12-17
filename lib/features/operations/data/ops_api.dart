@@ -1,3 +1,5 @@
+import '../../../core/api/http_api.dart';
+import '../../../core/api/live_records.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/ops.dart';
 
@@ -23,5 +25,5 @@ class MockOpsApi implements OpsApi {
   }
 }
 
-final opsApiProvider = Provider<OpsApi>((_) => MockOpsApi());
+final opsApiProvider = Provider<OpsApi>((_) => useRealApi ? HttpOpsApi() : MockOpsApi());
 final tasksProvider = FutureProvider((ref) => ref.watch(opsApiProvider).tasks());

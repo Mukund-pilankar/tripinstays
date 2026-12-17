@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/widgets/async_list.dart';
@@ -22,7 +23,7 @@ class PriceBreakdownScreen extends StatelessWidget {
                 Text('Base ₹${p.baseRate} + ${p.taxesPercent}% taxes · refundable deposit ₹${p.securityDeposit}'),
                 const SizedBox(height: 8),
                 Text('Included: ${p.included.map((i) => i.name).join(', ')}'),
-                Text('Extra: ${p.extras.map((i) => '${i.name} ₹${i.priceInr}').join(', ')}'),
+                Text('Extra: ${p.extras.map((i) => '${humanize(i.name)} ₹${i.priceInr}').join(', ')}'),
                 const Text('Pay the owner directly. TripInStays charges no commission.'),
               ]),
             ),
@@ -63,7 +64,7 @@ class LocationScreen extends StatelessWidget {
           ListTile(title: const Text('Directions'), subtitle: Text(l.landmarks)),
           ListTile(title: const Text('Parking'), subtitle: Text('${l.parkingType}, ${l.parkingCars} cars')),
           const ListTile(title: Text('Nearby (auto-calculated, editable)')),
-          for (final n in l.nearby) ListTile(title: Text('${n.category}: ${n.name}'), trailing: Text('${n.km} km')),
+          for (final n in l.nearby) ListTile(title: Text('${n.category}: ${humanize(n.name)}'), trailing: Text('${n.km} km')),
         ]),
       );
 }
@@ -112,8 +113,8 @@ class TrustScreen extends ConsumerWidget {
         const Divider(),
         Chip(avatar: const Icon(Icons.bolt), label: Text(responseBadge(score?.medianFirstResponse.inMinutes ?? t.medianResponseMin))),
         if (ver != null) ...[
-          ListTile(title: const Text('Verified property'), trailing: Text(ver.property.name)),
-          ListTile(title: const Text('Verified owner'), trailing: Text(ver.owner.name)),
+          ListTile(title: const Text('Verified property'), trailing: Text(humanize(ver.property.name))),
+          ListTile(title: const Text('Verified owner'), trailing: Text(humanize(ver.owner.name))),
           if (ver.missing.isNotEmpty) ListTile(title: const Text('Missing'), subtitle: Text(ver.missing.join(', '))),
           OutlinedButton(onPressed: () {}, child: const Text('Upload proof or request video call')),
         ],

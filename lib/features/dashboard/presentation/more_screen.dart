@@ -9,6 +9,8 @@ class MoreItem {
 }
 
 const moreMenuItems = <MoreItem>[
+  MoreItem(Icons.help_outline, 'How to use the app', '/guide'),
+  MoreItem(Icons.villa, 'My properties', '/properties'),
   MoreItem(Icons.workspace_premium, 'Plans and add-ons', '/plans'),
   MoreItem(Icons.settings_phone, 'WhatsApp numbers', '/whatsapp/numbers'),
   MoreItem(Icons.book_online, 'Bookings', '/bookings'),

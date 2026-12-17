@@ -1,3 +1,4 @@
+import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../core/api/api_service.dart';
@@ -15,7 +16,7 @@ class GuestsScreen extends StatelessWidget {
           ListTile(leading: const Icon(Icons.merge), title: const Text('Merge duplicates'), onTap: () => context.push('/guests/merge')),
           for (final g in gs)
             SwitchListTile(
-              title: Text(g.name),
+              title: Text(humanize(g.name)),
               subtitle: Text('${g.phone} · ${g.lifetimeStays} stays · ₹${g.lifetimeValueInr} recorded'),
               secondary: const Icon(Icons.person),
               value: g.marketingOptIn,

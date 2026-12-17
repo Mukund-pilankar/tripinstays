@@ -1,9 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../../features/guests/domain/guest.dart';
 import '../../features/leads/domain/lead.dart';
 import '../../features/plans/domain/add_on.dart';
-import '../../features/credits/domain/credits.dart';
+import '../../features/templates/domain/template.dart';
 import '../../features/whatsapp/domain/whatsapp.dart';
 import 'mock_api.dart';
 
@@ -22,14 +21,14 @@ class ApiException implements Exception {
         'window_closed' => '24-hour window closed: send an approved template',
         'overlap' => 'These dates overlap another booking',
         'plan_limit' => 'Free plan limit reached',
-        _ => 'Request failed ($code)',
+        _ => code.length > 12 ? code : 'Request failed ($code)',
       };
 }
 
 /// Thin JSON client. The data layer talks only to this, so pointing at the tripinstays.com API later
 /// means changing [apiBase] and the paths/mappers below.
 class Http {
-  static String? token;
+  static String? token = const String.fromEnvironment('API_TOKEN') == '' ? null : const String.fromEnvironment('API_TOKEN');
   static Future<dynamic> call(String method, String path, [Object? body]) async {
     final r = http.Request(method, Uri.parse('$apiBase/api/v1$path'))
       ..headers.addAll({'Content-Type': 'application/json', if (token != null) 'Authorization': 'Bearer $token'})
@@ -39,38 +38,85 @@ class Http {
     if (res.statusCode >= 400) throw ApiException(res.statusCode, data is Map ? '${data['error']}' : '${res.statusCode}');
     return data;
   }
+
+  /// Multipart upload of files under one field name (for property photos).
+  static Future<dynamic> upload(String path, String field, List<(String, List<int>)> files) async {
+    final r = http.MultipartRequest('POST', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({if (token != null) 'Authorization': 'Bearer $token'});
+    for (final (name, bytes) in files) {
+      r.files.add(http.MultipartFile.fromBytes(field, bytes, filename: name));
+    }
+    final res = await http.Response.fromStream(await r.send().timeout(const Duration(seconds: 120)));
+    final data = res.body.isEmpty ? null : jsonDecode(res.body);
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, data is Map ? '${data['error']}' : '${res.statusCode}');
+    return data;
+  }
 }
 
 DateTime _dt(Object? v) => DateTime.tryParse('$v')?.toLocal() ?? DateTime.now();
-T _enum<T extends Enum>(List<T> values, Object? name, T fallback) => values.where((e) => e.name == name).firstOrNull ?? fallback;
+int num0(Object? v) => v is num ? v.toInt() : (num.tryParse('${v ?? ''}') ?? 0).toInt();
 
-/// Real backend for the core data. Features the backend doesn't serve yet fall back to sample data.
+const _toLead = {'new': LeadStatus.fresh, 'contacted': LeadStatus.contacted, 'closed': LeadStatus.confirmed};
+const _fromLead = {LeadStatus.fresh: 'new', LeadStatus.contacted: 'contacted', LeadStatus.followUp: 'follow_up', LeadStatus.confirmed: 'booked', LeadStatus.lost: 'lost'};
+
+/// Live tripinstays.com owner API (PHP + MySQL). Features it doesn't serve yet fall back to sample data.
 class HttpApi extends MockApi {
   @override
   Future<List<Lead>> leads() async => [
         for (final l in await Http.call('GET', '/leads') as List)
-          Lead(id: l['id'], name: l['name'] ?? '', phone: l['phone'] ?? '', propertyId: l['property_id'] ?? '',
-              source: _enum(LeadSource.values, l['source'] == 'walk_in' ? 'walkIn' : l['source'], LeadSource.other),
-              status: _enum(LeadStatus.values, l['status'], LeadStatus.fresh), createdAt: _dt(l['created_at'])),
+          Lead(id: '${l['id']}', name: l['name'] ?? '', phone: l['phone'] ?? '', propertyId: '${l['property_id'] ?? ''}',
+              source: LeadSource.values.where((e) => e.name == l['source']).firstOrNull ?? LeadSource.other,
+              status: _toLead[l['status']] ?? LeadStatus.fresh, createdAt: _dt(l['created_at'])),
       ];
 
   @override
   Future<Lead> updateLeadStatus(String id, LeadStatus status) async {
-    await Http.call('PATCH', '/leads/$id', {'status': status.name});
+    await Http.call('PATCH', '/leads/$id', {'status': _fromLead[status]});
     return (await leads()).firstWhere((l) => l.id == id);
+  }
+
+  @override
+  Future<List<WaTemplate>> templates() async => [
+        for (final t in await Http.call('GET', '/wa/templates') as List)
+          WaTemplate(id: '${t['id']}', name: '${t['name']}', numberId: '${t['numberId']}', language: '${t['language']}', body: '${t['body']}',
+              status: TemplateStatus.values.where((s) => s.name == t['status']).firstOrNull ?? TemplateStatus.pending,
+              category: TemplateCategory.values.where((c) => c.name == t['category']).firstOrNull ?? TemplateCategory.utility),
+      ];
+
+  @override
+  Future<WaTemplate> submitTemplate(WaTemplate t) async {
+    final r = await Http.call('POST', '/wa/templates', {'name': t.name, 'body': t.body, 'language': t.language, 'category': t.category.name});
+    return WaTemplate(id: '${r['id']}', name: t.name, numberId: t.numberId, language: t.language, body: t.body, category: t.category, status: TemplateStatus.pending);
+  }
+
+  @override
+  Future<List<AddOn>> addOns() async {
+    final sample = {for (final a in await super.addOns()) a.id: a};
+    final r = await Http.call('GET', '/plans');
+    return [
+      for (final a in r['addons'] as List)
+        AddOn(id: a['id'], name: a['name'], monthlyPriceInr: num0(a['monthlyPriceInr']), features: sample[a['id']]?.features ?? const [],
+            monthlyCredits: sample[a['id']]?.monthlyCredits ?? 0, activeUntil: a['activeUntil'] == null ? null : DateTime.tryParse('${a['activeUntil']}')),
+    ];
+  }
+
+  @override
+  Future<String> purchaseLink({String? addOnId, String? creditPackId}) async {
+    if (addOnId == null) throw ApiException(400, 'Message credit packs are coming soon');
+    return '${(await Http.call('POST', '/purchases', {'addOnId': addOnId}))['paymentLink']}';
   }
 
   @override
   Future<List<WaNumber>> waNumbers() async => [
         for (final n in await Http.call('GET', '/wa/numbers') as List)
-          WaNumber(id: n['id'], displayPhone: n['display'] ?? '', label: n['display'] ?? 'Number', wabaId: n['waba_id'] ?? ''),
+          WaNumber(id: '${n['id']}', displayPhone: n['display_phone'] ?? '', label: n['verified_name'] ?? 'WhatsApp', wabaId: '${n['waba_id']}'),
       ];
 
   @override
   Future<List<Conversation>> conversations() async => [
         for (final c in await Http.call('GET', '/wa/conversations') as List)
-          Conversation(id: c['id'], numberId: c['numberId'] ?? '', guestName: c['guestName'] ?? '', guestPhone: c['guestPhone'] ?? '', messages: [
-            for (final m in c['messages'] as List) WaMessage(id: m['id'], text: m['text'] ?? '', outgoing: m['outgoing'] == true, at: _dt(m['at']), status: m['status'] ?? 'sent'),
+          Conversation(id: '${c['guest_phone']}', numberId: '${c['number_id'] ?? ''}', guestName: c['guest_name'] ?? '${c['guest_phone']}', guestPhone: '${c['guest_phone']}', messages: [
+            for (final m in await Http.call('GET', '/wa/conversations/${c['guest_phone']}') as List)
+              WaMessage(id: '${m['id']}', text: m['text'] ?? '', outgoing: num0(m['outgoing']) == 1, at: _dt(m['created_at']), status: m['status'] ?? 'sent'),
           ]),
       ];
 
@@ -79,56 +125,28 @@ class HttpApi extends MockApi {
     await Http.call('POST', '/wa/send', {'guestPhone': id, 'text': text});
     return (await conversations()).firstWhere((c) => c.id == id);
   }
-
-  @override
-  Future<List<AddOn>> addOns() async {
-    final names = {AddOnIds.engage: 'Engage', AddOnIds.grow: 'Grow', AddOnIds.managed: 'Managed'};
-    final sample = {for (final a in await super.addOns()) a.id: a};
-    return [
-      for (final a in await Http.call('GET', '/addons') as List)
-        AddOn(id: a['id'], name: names[a['id']] ?? a['id'], monthlyPriceInr: a['monthlyPriceInr'], features: sample[a['id']]?.features ?? const [], monthlyCredits: sample[a['id']]?.monthlyCredits ?? 0),
-    ];
-  }
-
-  @override
-  Future<String> purchaseLink({String? addOnId, String? creditPackId}) async =>
-      (await Http.call('POST', '/purchases', {if (addOnId != null) 'addOnId': addOnId, if (creditPackId != null) 'creditPackId': creditPackId}))['paymentLink'];
-
-  @override
-  Future<List<Guest>> guests() async => [
-        for (final g in await Http.call('GET', '/guests') as List)
-          () {
-            final d = g['data_json'] is String ? jsonDecode(g['data_json']) as Map : const {};
-            return Guest(id: g['id'], name: g['name'] ?? '', phone: g['phone'] ?? '', marketingOptIn: g['opt_in'] == 1, optInSource: g['opt_in_source'],
-                lifetimeStays: (d['lifetimeStays'] ?? 0) as int, tags: [for (final t in (d['tags'] ?? const []) as List) '$t']);
-          }(),
-      ];
-
-  @override
-  Future<Guest> upsertGuestFromLead(Lead lead) async {
-    final g = await Http.call('POST', '/guests/from-lead/${lead.id}');
-    return Guest(id: g['id'], name: g['name'], phone: g['phone']);
-  }
-
-  @override
-  Future<Guest> setOptIn(String id, bool optIn, String source) async {
-    await Http.call('POST', '/guests/$id/opt-in', {'optIn': optIn, 'source': source});
-    return (await guests()).firstWhere((g) => g.id == id);
-  }
-
-  @override
-  Future<CreditWallet> wallet() async => CreditWallet((await Http.call('GET', '/credits/wallet'))['balance'] as int, const []);
-
-  @override
-  Future<List<CreditPack>> creditPacks() async =>
-      [for (final p in await Http.call('GET', '/credits/packs') as List) CreditPack(p['id'], p['credits'], p['priceInr'])];
 }
 
 /// Owner login against the backend (phone OTP).
 class AuthApi {
+  static Future<void> password(String email, String pass) async =>
+      Http.token = (await Http.call('POST', '/auth/password', {'email': email, 'password': pass}))['token'];
   static Future<void> requestOtp(String phone) => Http.call('POST', '/auth/otp', {'phone': phone});
   static Future<void> verify(String phone, String code) async {
     final r = await Http.call('POST', '/auth/verify', {'phone': phone, 'code': code});
     Http.token = r['token'];
+  }
+}
+
+/// TripInStays Premium status (the site's own yearly subscription) for the Plans screen.
+class PlanStatus {
+  final bool premium;
+  final DateTime? expires;
+  final String manageUrl;
+  const PlanStatus(this.premium, this.expires, this.manageUrl);
+  static Future<PlanStatus> load() async {
+    final r = (await Http.call('GET', '/plans'))['premium'];
+    final url = '${r['manageUrl']}';
+    return PlanStatus(r['active'] == true, DateTime.tryParse('${r['expires']}'), url.startsWith('http') ? url : 'https://tripinstays.com/owner/subscription');
   }
 }

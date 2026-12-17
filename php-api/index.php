@@ -40,7 +40,7 @@ function oa_route(string $m, string $p, array $b, array $q): void
         $recent = oa_one("SELECT COUNT(*) c FROM otp_logs WHERE mobile = ? AND purpose = 'app_login' AND created_at > ?", [$phone, date('Y-m-d H:i:s', time() - 900)]);
         if ((int) $recent['c'] >= 5) { oa_fail('Too many OTP requests. Try again in 15 minutes.', 429); return; }
         $code = $phone === OA_TEST_MOBILE ? OA_TEST_OTP : (getenv('OA_SQLITE') ? '123456' : (string) random_int(100000, 999999));
-        oa_insert('otp_logs', ['mobile' => $phone, 'otp_code' => password_hash($code, PASSWORD_DEFAULT), 'purpose' => 'app_login', 'reference_id' => $u['id'], 'expires_at' => date('Y-m-d H:i:s', time() + 300), 'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null, 'created_at' => oa_now()]);
+        oa_insert('otp_logs', ['mobile' => $phone, 'otp_code' => oa_otp_hash($phone, $code), 'purpose' => 'app_login', 'reference_id' => $u['id'], 'expires_at' => date('Y-m-d H:i:s', time() + 300), 'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null, 'created_at' => oa_now()]);
         if ($phone !== OA_TEST_MOBILE) oa_send_sms($phone, "$code is your TripInStays owner app login OTP. Valid 5 minutes.");
         oa_json(['sent' => true]);
         return;
@@ -49,7 +49,7 @@ function oa_route(string $m, string $p, array $b, array $q): void
         $phone = oa_phone((string) ($b['phone'] ?? ''));
         $row = oa_one("SELECT * FROM otp_logs WHERE mobile = ? AND purpose = 'app_login' AND is_verified = 0 ORDER BY id DESC LIMIT 1", [$phone]);
         if (!$row || strtotime($row['expires_at']) < time() || (int) $row['attempts'] >= 5) { oa_fail('OTP expired. Request a new one.', 401); return; }
-        if (!password_verify((string) ($b['code'] ?? ''), $row['otp_code'])) {
+        if (!hash_equals($row['otp_code'], oa_otp_hash($phone, (string) ($b['code'] ?? '')))) {
             oa_q('UPDATE otp_logs SET attempts = attempts + 1 WHERE id = ?', [$row['id']]);
             oa_fail('Wrong OTP', 401); return;
         }
@@ -302,4 +302,10 @@ function oa_test_owner(): void
     if (!$type || !$city) return;
     oa_insert('properties', ['owner_id' => $uid, 'property_type_id' => $type['id'], 'city_id' => $city['id'], 'title' => 'Test Villa (demo, not public)', 'slug' => 'tis-test-owner-demo-villa',
         'price_per_night' => 8000, 'bedrooms' => 3, 'max_guests' => 8, 'status' => 'inactive', 'created_at' => oa_now()]);
+}
+
+/** otp_logs.otp_code is VARCHAR(10): store a 10-char keyed hash, never the code. */
+function oa_otp_hash(string $phone, string $code): string
+{
+    return substr(hash_hmac('sha256', $phone . '|' . $code, defined('DB_PASS') ? (string) DB_PASS : 'oa'), 0, 10);
 }

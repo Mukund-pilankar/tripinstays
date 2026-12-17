@@ -6,6 +6,7 @@ import '../../features/credits/domain/credits.dart';
 import '../../features/guests/domain/guest.dart';
 import '../../features/plans/domain/add_on.dart';
 import '../../features/templates/domain/template.dart';
+import 'http_api.dart';
 import 'mock_api.dart';
 
 /// Single API surface. The mock implementation is used until the backend (step 2.4) is live.
@@ -36,4 +37,5 @@ abstract class ApiService {
   Future<List<AutomationRun>> automationRuns();
 }
 
-final apiProvider = Provider<ApiService>((_) => MockApi());
+/// Real backend when built with --dart-define=API_BASE=..., otherwise sample data.
+final apiProvider = Provider<ApiService>((_) => useRealApi ? HttpApi() : MockApi());

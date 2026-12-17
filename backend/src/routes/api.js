@@ -38,6 +38,51 @@ const pro = (req, res) => (req.owner.plan === 'free' ? (send(res, 402, { error: 
 
 const A = (m, p, ...h) => api.on(m, P + p, auth, ...h);
 
+// ---------- owner login (phone OTP) ----------
+// Dev mode (no SMS_PROVIDER set): the code is 123456. Plug an SMS or WhatsApp OTP sender in sendOtp.
+api.on('POST', P + '/auth/otp', (req, res, { db, sendOtp }) => {
+  need(req.body, 'phone');
+  const phone = normalizePhone(req.body.phone);
+  const code = process.env.SMS_PROVIDER ? String(Math.floor(100000 + Math.random() * 900000)) : '123456';
+  db.prepare('INSERT OR REPLACE INTO otps (phone, code, expires, tries) VALUES (?, ?, ?, 0)').run(phone, code, new Date(Date.now() + 5 * 60e3).toISOString());
+  sendOtp?.(phone, code);
+  send(res, 200, { sent: true });
+});
+api.on('POST', P + '/auth/verify', (req, res, { db }) => {
+  need(req.body, 'phone', 'code');
+  const phone = normalizePhone(req.body.phone);
+  const o = db.prepare('SELECT * FROM otps WHERE phone = ?').get(phone);
+  if (!o || o.expires < new Date().toISOString() || o.tries >= 5) throw new HttpError(401, 'otp_expired');
+  if (o.code !== String(req.body.code)) { db.prepare('UPDATE otps SET tries = tries + 1 WHERE phone = ?').run(phone); throw new HttpError(401, 'otp_wrong'); }
+  db.prepare('DELETE FROM otps WHERE phone = ?').run(phone);
+  let owner = db.prepare('SELECT * FROM owners WHERE phone = ?').get(phone);
+  if (!owner) {
+    owner = { id: id('o') };
+    db.prepare(`INSERT INTO owners (id, name, phone, plan) VALUES (?, ?, ?, 'free')`).run(owner.id, req.body.name ?? 'Owner', phone);
+  }
+  const tok = token() + token();
+  const existing = db.prepare(`SELECT id FROM staff WHERE owner_id = ? AND role = 'owner'`).get(owner.id);
+  if (existing) db.prepare('UPDATE staff SET token = ? WHERE id = ?').run(tok, existing.id);
+  else db.prepare(`INSERT INTO staff (id, owner_id, name, role, token) VALUES (?, ?, ?, 'owner', ?)`).run(id('s'), owner.id, req.body.name ?? 'Owner', tok);
+  send(res, 200, { token: tok, ownerId: owner.id });
+});
+
+// ---------- properties, WhatsApp numbers and inbox ----------
+A('GET', '/properties', (req, res, { db }) => send(res, 200, db.prepare('SELECT id, name, code, managed FROM properties WHERE owner_id = ?').all(req.owner.id)
+  .filter((p) => canAccessProperty(req.staff, p.id, p))));
+A('GET', '/wa/numbers', (req, res, { db }) => send(res, 200, db.prepare('SELECT id, display, waba_id FROM wa_numbers WHERE owner_id = ?').all(req.owner.id)));
+A('GET', '/wa/conversations', (req, res, { db }) => {
+  const rows = db.prepare('SELECT * FROM messages WHERE owner_id = ? ORDER BY at').all(req.owner.id);
+  const by = new Map();
+  for (const m of rows) {
+    const c = by.get(m.guest_phone) ?? { id: m.guest_phone, numberId: m.number_id, guestPhone: m.guest_phone, messages: [] };
+    c.messages.push({ id: m.id, text: m.text, outgoing: !!m.outgoing, at: m.at, status: m.status });
+    by.set(m.guest_phone, c);
+  }
+  const names = new Map(db.prepare('SELECT phone, name FROM guests WHERE owner_id = ?').all(req.owner.id).map((g) => [g.phone, g.name]));
+  send(res, 200, [...by.values()].map((c) => ({ ...c, guestName: names.get(c.guestPhone) ?? c.guestPhone })));
+});
+
 // ---------- plans, add-ons, credits (owner purchases only) ----------
 A('GET', '/addons', (req, res, { db }) => {
   const price = (k) => Number(db.prepare('SELECT value FROM pricing_config WHERE key = ?').get(`addon.${k}`).value);
@@ -110,12 +155,16 @@ A('POST', '/wa/numbers/:nid/templates', roles('owner', 'manager'), (req, res, { 
   send(res, 201, db.prepare('SELECT * FROM templates WHERE id = ?').get(tid));
 });
 A('POST', '/wa/send', async (req, res, { db, wa }) => {
-  need(req.body, 'guestId', 'text');
-  const g = db.prepare('SELECT * FROM guests WHERE id = ? AND owner_id = ?').get(req.body.guestId, req.owner.id);
+  need(req.body, 'text');
+  const g = req.body.guestPhone
+    ? db.prepare('SELECT * FROM guests WHERE phone = ? AND owner_id = ?').get(normalizePhone(req.body.guestPhone), req.owner.id)
+    : db.prepare('SELECT * FROM guests WHERE id = ? AND owner_id = ?').get(req.body.guestId, req.owner.id);
   if (!g) throw new HttpError(404, 'not_found');
   const d = sendDecision({ freeForm: true, category: 'service', guest: g, credits: req.owner.credits, cost: 0, tz: req.owner.tz });
   if (!d.ok) throw new HttpError(409, d.reason);
-  send(res, 200, await wa.sendText(req.owner.id, g.phone, req.body.text));
+  const out = await wa.sendText(req.owner.id, g.phone, req.body.text);
+  db.prepare('INSERT INTO messages (id, owner_id, guest_phone, text, outgoing, at) VALUES (?,?,?,?,1,?)').run(id('m'), req.owner.id, g.phone, req.body.text, now());
+  send(res, 200, out);
 });
 A('POST', '/campaigns/estimate', gate(...GROW), (req, res, { db }) => {
   const recipients = db.prepare('SELECT COUNT(*) AS n FROM guests WHERE owner_id = ? AND opt_in = 1').get(req.owner.id).n;
@@ -144,8 +193,9 @@ A('GET', '/engagement/score', (req, res, { db }) => {
 });
 
 // ---------- bookings (records only) ----------
-A('GET', '/bookings', (req, res, { db }) => send(res, 200, db.prepare('SELECT * FROM bookings WHERE owner_id = ? ORDER BY check_in').all(req.owner.id)
-  .filter((b) => canAccessProperty(req.staff, b.property_id, db.prepare('SELECT * FROM properties WHERE id = ?').get(b.property_id)))));
+A('GET', '/bookings', (req, res, { db }) => send(res, 200, db.prepare('SELECT b.*, g.name AS guest_name, g.phone AS guest_phone FROM bookings b LEFT JOIN guests g ON g.id = b.guest_id WHERE b.owner_id = ? ORDER BY check_in').all(req.owner.id)
+  .filter((b) => canAccessProperty(req.staff, b.property_id, db.prepare('SELECT * FROM properties WHERE id = ?').get(b.property_id)))
+  .map((b) => ({ ...b, payments: db.prepare('SELECT amount, mode, at, is_refund FROM payments WHERE booking_id = ? ORDER BY at').all(b.id) }))));
 A('POST', '/bookings', (req, res, { db }) => {
   need(req.body, 'propertyId', 'checkIn', 'checkOut', 'guest');
   propertyAccess(db, req, req.body.propertyId);

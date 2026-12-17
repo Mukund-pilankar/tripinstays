@@ -1,7 +1,8 @@
 import { buildApp } from '../src/app.js';
+import { openDb } from '../src/db.js';
 
 export async function setup({ plan = 'pro', addOns = ['grow'] } = {}) {
-  const app = buildApp();
+  const app = buildApp({ db: openDb(':memory:') });
   const { db } = app;
   db.prepare(`INSERT INTO owners (id, name, plan, add_ons, credits, upi_id, gst_json) VALUES ('o1','Owner',?,?,10,'owner@upi',?)`)
     .run(plan, JSON.stringify(addOns), JSON.stringify({ gstin: '27AAA', stateCode: '27', ratePercent: 12 }));

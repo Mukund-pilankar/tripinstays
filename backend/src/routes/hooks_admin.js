@@ -21,6 +21,7 @@ hooks.on('POST', '/webhooks/whatsapp', (req, res, { db }) => {
       if (!num) continue;
       const phone = normalizePhone(`+${m.from}`);
       db.prepare('UPDATE guests SET last_inbound_at = ? WHERE owner_id = ? AND phone = ?').run(new Date().toISOString(), num.owner_id, phone);
+      db.prepare('INSERT OR IGNORE INTO messages (id, owner_id, number_id, guest_phone, text, outgoing, at) VALUES (?,?,?,?,?,0,?)').run(m.id ?? id('m'), num.owner_id, num.id, phone, m.text?.body ?? `[${m.type}]`, new Date().toISOString());
       for (const l of db.prepare(`SELECT id FROM leads WHERE owner_id = ? AND phone = ?`).all(num.owner_id, phone)) stopSequence(db, l.id, 'guestReplied');
       if (isOptOut(m.text?.body)) db.prepare('UPDATE guests SET opt_in = 0, opt_in_at = ?, opt_in_source = ? WHERE owner_id = ? AND phone = ?').run(new Date().toISOString(), 'whatsapp_stop', num.owner_id, phone);
     }

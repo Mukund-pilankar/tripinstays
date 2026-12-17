@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../app/router.dart';
 import '../../../app/theme.dart';
+import '../../../core/api/http_api.dart';
 
 /// Phone OTP login (mock: any 6-digit OTP), styled like the tripinstays.com hero.
 class LoginScreen extends ConsumerStatefulWidget {
@@ -11,7 +12,30 @@ class LoginScreen extends ConsumerStatefulWidget {
 }
 
 class _S extends ConsumerState<LoginScreen> {
-  bool otpSent = false;
+  bool otpSent = false, busy = false;
+  String? error;
+  final phone = TextEditingController(), otp = TextEditingController();
+
+  Future<void> submit() async {
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    try {
+      if (useRealApi) {
+        otpSent ? await AuthApi.verify(phone.text, otp.text) : await AuthApi.requestOtp(phone.text);
+      }
+      if (otpSent) {
+        ref.read(authProvider.notifier).state = true;
+      } else {
+        setState(() => otpSent = true);
+      }
+    } catch (e) {
+      setState(() => error = '$e');
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
   @override
   Widget build(BuildContext context) {
     final t = Theme.of(context).textTheme;
@@ -30,14 +54,15 @@ class _S extends ConsumerState<LoginScreen> {
             child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
               Text('Owner sign in', style: t.titleLarge),
               const SizedBox(height: 16),
-              const TextField(decoration: InputDecoration(labelText: 'Mobile number', prefixText: '+91 '), keyboardType: TextInputType.phone),
+              TextField(controller: phone, decoration: const InputDecoration(labelText: 'Mobile number', prefixText: '+91 '), keyboardType: TextInputType.phone),
               if (otpSent) ...[
                 const SizedBox(height: 12),
-                const TextField(decoration: InputDecoration(labelText: 'OTP'), keyboardType: TextInputType.number),
+                TextField(controller: otp, decoration: const InputDecoration(labelText: 'OTP'), keyboardType: TextInputType.number),
               ],
               const SizedBox(height: 20),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: Colors.red))),
               FilledButton(
-                onPressed: () => otpSent ? ref.read(authProvider.notifier).state = true : setState(() => otpSent = true),
+                onPressed: busy ? null : submit,
                 child: Text(otpSent ? 'Verify and continue' : 'Send OTP'),
               ),
             ]),

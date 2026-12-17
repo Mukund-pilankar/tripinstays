@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/api/http_api.dart';
 import '../../stays/data/stays_api.dart';
 import '../../stays/domain/stays.dart';
 import '../domain/money.dart';
@@ -44,7 +45,21 @@ extension _Let<T> on T {
   }
 }
 
-final moneyApiProvider = Provider<MoneyApi>((_) => MockMoneyApi());
+class HttpMoneyApi extends MockMoneyApi {
+  @override
+  Future<List<Expense>> expenses() async => [
+        for (final e in await Http.call('GET', '/expenses') as List)
+          Expense(id: e['id'], propertyId: e['property_id'], category: ExpenseCategory.values.where((c) => c.name == e['category']).firstOrNull ?? ExpenseCategory.other,
+              amount: (e['amount'] as num).toInt(), date: DateTime.parse(e['date']), mode: e['mode'] ?? 'cash', note: e['note'] ?? '', receiptPhotoUrl: e['has_receipt'] == 1 ? 'stored' : null),
+      ];
+  @override
+  Future<Expense> addExpense(Expense e) async {
+    await Http.call('POST', '/expenses', {'propertyId': e.propertyId, 'category': e.category.name, 'amount': e.amount, 'date': e.date.toIso8601String().substring(0, 10), 'mode': e.mode, 'note': e.note});
+    return e;
+  }
+}
+
+final moneyApiProvider = Provider<MoneyApi>((_) => useRealApi ? HttpMoneyApi() : MockMoneyApi());
 final expensesProvider = FutureProvider((ref) => ref.watch(moneyApiProvider).expenses());
 final payoutsProvider = FutureProvider((ref) => ref.watch(moneyApiProvider).payouts());
 

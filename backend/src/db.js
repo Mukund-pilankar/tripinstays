@@ -35,6 +35,8 @@ CREATE TABLE IF NOT EXISTS tasks (id TEXT PRIMARY KEY, owner_id TEXT, property_i
 CREATE TABLE IF NOT EXISTS stock (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, name TEXT, qty INTEGER, low_at INTEGER DEFAULT 2);
 CREATE TABLE IF NOT EXISTS ical_feeds (id TEXT PRIMARY KEY, owner_id TEXT, property_id TEXT, name TEXT, url TEXT, last_sync TEXT, error TEXT);
 CREATE TABLE IF NOT EXISTS blocked_ranges (feed_id TEXT, property_id TEXT, uid TEXT, start TEXT, end TEXT, PRIMARY KEY (feed_id, uid));
+CREATE TABLE IF NOT EXISTS messages (id TEXT PRIMARY KEY, owner_id TEXT, number_id TEXT, guest_phone TEXT, text TEXT, outgoing INTEGER, at TEXT, status TEXT DEFAULT 'sent');
+CREATE TABLE IF NOT EXISTS otps (phone TEXT PRIMARY KEY, code TEXT, expires TEXT, tries INTEGER DEFAULT 0);
 CREATE TABLE IF NOT EXISTS call_logs (id TEXT PRIMARY KEY, lead_id TEXT, agent_id TEXT, outcome TEXT, notes TEXT, at TEXT);
 `;
 

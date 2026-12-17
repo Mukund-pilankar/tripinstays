@@ -60,7 +60,7 @@ class NewBookingScreen extends ConsumerStatefulWidget {
 }
 
 class _NB extends ConsumerState<NewBookingScreen> {
-  final name = TextEditingController(), rent = TextEditingController(text: '10000'), advance = TextEditingController(text: '0');
+  final name = TextEditingController(), phone = TextEditingController(), rent = TextEditingController(text: '10000'), advance = TextEditingController(text: '0');
   String property = 'p1';
   DateTimeRange? dates;
   BookingStatus status = BookingStatus.confirmed;
@@ -76,6 +76,7 @@ class _NB extends ConsumerState<NewBookingScreen> {
         if (lead != null) {
           setState(() {
             name.text = lead!.name;
+            phone.text = lead!.phone;
             property = lead!.propertyId;
           });
         }
@@ -94,7 +95,7 @@ class _NB extends ConsumerState<NewBookingScreen> {
     final r = dates ?? DateTimeRange(start: now, end: now.add(const Duration(days: 1)));
     final adv = int.tryParse(advance.text) ?? 0;
     final b = Booking(
-      id: 'b${now.millisecondsSinceEpoch}', propertyId: property, guestId: 'new', guestName: name.text, leadId: lead?.id,
+      id: 'b${now.millisecondsSinceEpoch}', propertyId: property, guestId: phone.text, guestName: name.text, leadId: lead?.id,
       checkIn: r.start, checkOut: r.end, status: status, source: lead == null ? BookingSource.walkIn : BookingSource.portalLead,
       rate: RateBreakdown(roomRent: int.tryParse(rent.text) ?? 0),
       payments: adv > 0 ? [Payment(adv, now, PayMode.upi)] : [], timeline: [(now, 'Booking recorded')],
@@ -118,6 +119,9 @@ class _NB extends ConsumerState<NewBookingScreen> {
         appBar: AppBar(title: const Text('Record booking')),
         body: ListView(padding: const EdgeInsets.all(16), children: [
           TextField(controller: name, decoration: const InputDecoration(labelText: 'Guest name')),
+          const SizedBox(height: 10),
+          TextField(controller: phone, decoration: const InputDecoration(labelText: 'Guest mobile'), keyboardType: TextInputType.phone),
+          const SizedBox(height: 10),
           DropdownButtonFormField(value: property, decoration: const InputDecoration(labelText: 'Property'), items: const [
             DropdownMenuItem(value: 'p1', child: Text('Lonavala Villa')),
             DropdownMenuItem(value: 'p2', child: Text('Alibaug Cottage')),

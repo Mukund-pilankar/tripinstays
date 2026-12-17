@@ -1,7 +1,7 @@
 // All secrets come from the environment. Nothing guest-payment related exists here by design.
 export const config = {
   port: Number(process.env.PORT ?? 8080),
-  dbPath: process.env.DB_PATH ?? ':memory:',
+  dbPath: process.env.DB_PATH ?? 'tripinstays.db',
   baseUrl: process.env.BASE_URL ?? 'https://tripinstays.com',
   timeZone: process.env.OWNER_TZ ?? 'Asia/Kolkata',
   jwtSecret: process.env.JWT_SECRET ?? 'dev-secret-change-me',

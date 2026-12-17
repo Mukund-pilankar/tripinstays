@@ -7,7 +7,7 @@ declare(strict_types=1);
  * site's own Razorpay keys from admin Settings). Guests never pay through TripInStays.
  */
 
-const OA_RECORD_KINDS = ['menu', 'stock', 'ops_tasks', 'campaigns'];
+const OA_RECORD_KINDS = ['menu', 'stock', 'ops_tasks', 'campaigns', 'policies', 'videos', 'catalog', 'orders', 'guidebook', 'deposits', 'settings'];
 const OA_ADDONS = [
     'engage'  => ['Engage', 1499],
     'grow'    => ['Grow', 3999],

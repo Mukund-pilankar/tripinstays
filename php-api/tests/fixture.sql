@@ -1,10 +1,11 @@
-CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, name TEXT, email TEXT, mobile TEXT, password TEXT, is_active INT DEFAULT 1, last_login_at TEXT);
-CREATE TABLE properties (id INTEGER PRIMARY KEY, owner_id INT, title TEXT, slug TEXT, status TEXT, price_per_night REAL, bedrooms INT, max_guests INT, is_premium INT DEFAULT 0, view_count INT DEFAULT 0, contact_unlock_count INT DEFAULT 0, whatsapp_click_count INT DEFAULT 0, call_click_count INT DEFAULT 0);
+CREATE TABLE users (id INTEGER PRIMARY KEY, role TEXT, name TEXT, email TEXT, mobile TEXT, password TEXT, is_active INT DEFAULT 1, last_login_at TEXT, is_verified INT, created_at TEXT);
+CREATE TABLE property_types (id INTEGER PRIMARY KEY); CREATE TABLE cities (id INTEGER PRIMARY KEY); INSERT INTO property_types VALUES (1); INSERT INTO cities VALUES (1);
+CREATE TABLE properties (id INTEGER PRIMARY KEY, owner_id INT, property_type_id INT, city_id INT, created_at TEXT, title TEXT, slug TEXT, status TEXT, price_per_night REAL, bedrooms INT, max_guests INT, is_premium INT DEFAULT 0, view_count INT DEFAULT 0, contact_unlock_count INT DEFAULT 0, whatsapp_click_count INT DEFAULT 0, call_click_count INT DEFAULT 0);
 CREATE TABLE enquiries (id INTEGER PRIMARY KEY, property_id INT, owner_id INT, guest_name TEXT, guest_mobile TEXT, guest_email TEXT, check_in_date TEXT, check_out_date TEXT, guest_count INT, message TEXT, source TEXT, status TEXT DEFAULT 'new', owner_notes TEXT, owner_archived INT DEFAULT 0, otp_verified INT DEFAULT 0, contact_unlocked INT DEFAULT 0, created_at TEXT);
 CREATE TABLE otp_logs (id INTEGER PRIMARY KEY AUTOINCREMENT, mobile TEXT, otp_code TEXT, purpose TEXT, reference_id INT, is_verified INT DEFAULT 0, attempts INT DEFAULT 0, expires_at TEXT, ip_address TEXT, created_at TEXT);
 CREATE TABLE subscriptions (id INTEGER PRIMARY KEY, user_id INT, plan TEXT, status TEXT, expires_at TEXT);
 CREATE TABLE reviews (id INTEGER PRIMARY KEY, property_id INT, guest_name TEXT, rating INT, comment TEXT, is_approved INT, created_at TEXT);
-INSERT INTO users VALUES (1,'owner','Asha','asha@x.in','+919820000000','$2y$10$abcdefghijklmnopqrstuuv0Gq6Sx5o1Zb0k7w2Zl4ZzvYbqv1C.e',1,NULL),(2,'owner','Other','o@x.in','9811111111',NULL,1,NULL);
+INSERT INTO users (id,role,name,email,mobile,is_active) VALUES (1,'owner','Asha','asha@x.in','+919820000000',1),(2,'owner','Other','o@x.in','9811111111',1);
 INSERT INTO properties (id,owner_id,title,slug,status) VALUES (10,1,'Sea View Villa','sea','approved'),(20,2,'Other Villa','o','approved');
 INSERT INTO enquiries (id,property_id,owner_id,guest_name,guest_mobile,source,created_at) VALUES (100,10,1,'Ravi','9876500000','website','2026-12-10 10:00:00'),(200,20,2,'Hidden','9000000000','website','2026-12-10 10:00:00');
 INSERT INTO reviews VALUES (1,10,'Ravi',5,'Lovely',1,'2026-12-01');

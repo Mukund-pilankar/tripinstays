@@ -66,4 +66,7 @@ t "auto follow-up sent in 24h window" "$(c GET '/followups?scope=all')" '"status
 t "followup add 2" "$(c POST /leads/$LID/followups '{"dueAt":"2099-01-01 10:00","note":"Later"}')" '"id"'
 t "followups list" "$(c GET /followups)" 'Later'
 t "followup done"  "$(c PATCH /followups/2 '{"status":"done"}')" 'ok'
+TOK= ; t "test owner otp" "$(c POST /auth/otp '{"phone":"9999900001"}')" '"sent":true'
+R2=$(c POST /auth/verify '{"phone":"9999900001","code":"246810"}'); t "test owner login" "$R2" '"token"'
+TOK=$(echo "$R2" | php -r 'echo json_decode(stream_get_contents(STDIN))->token;'); t "test owner property" "$(c GET /properties)" 'Test Villa'
 exit $F

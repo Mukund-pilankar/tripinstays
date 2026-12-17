@@ -3,6 +3,9 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib.php';
 require __DIR__ . '/wa.php';
+/** Demo login for the TripInStays team: fixed OTP for this one number only. Its listing stays inactive (never public). */
+const OA_TEST_MOBILE = '9999900001';
+const OA_TEST_OTP = '246810';
 const OA_BOOKING_STATUSES = ['tentative', 'confirmed', 'checkedIn', 'checkedOut', 'cancelled', 'noShow'];
 
 header('Access-Control-Allow-Origin: *');
@@ -31,13 +34,14 @@ function oa_route(string $m, string $p, array $b, array $q): void
     // ---- auth (no token) ----
     if ($m === 'POST' && $p === '/auth/otp') {
         $phone = oa_phone((string) ($b['phone'] ?? ''));
+        if ($phone === OA_TEST_MOBILE) oa_test_owner();
         $u = $phone ? oa_one("SELECT id FROM users WHERE mobile LIKE ? AND role IN ('owner','admin','super_admin') AND is_active = 1", ['%' . $phone]) : null;
         if (!$u) { oa_fail('No owner account with this mobile. Register on tripinstays.com first.', 404); return; }
         $recent = oa_one("SELECT COUNT(*) c FROM otp_logs WHERE mobile = ? AND purpose = 'app_login' AND created_at > ?", [$phone, date('Y-m-d H:i:s', time() - 900)]);
         if ((int) $recent['c'] >= 5) { oa_fail('Too many OTP requests. Try again in 15 minutes.', 429); return; }
-        $code = getenv('OA_SQLITE') ? '123456' : (string) random_int(100000, 999999);
+        $code = $phone === OA_TEST_MOBILE ? OA_TEST_OTP : (getenv('OA_SQLITE') ? '123456' : (string) random_int(100000, 999999));
         oa_insert('otp_logs', ['mobile' => $phone, 'otp_code' => password_hash($code, PASSWORD_DEFAULT), 'purpose' => 'app_login', 'reference_id' => $u['id'], 'expires_at' => date('Y-m-d H:i:s', time() + 300), 'ip_address' => $_SERVER['REMOTE_ADDR'] ?? null, 'created_at' => oa_now()]);
-        oa_send_sms($phone, "$code is your TripInStays owner app login OTP. Valid 5 minutes.");
+        if ($phone !== OA_TEST_MOBILE) oa_send_sms($phone, "$code is your TripInStays owner app login OTP. Valid 5 minutes.");
         oa_json(['sent' => true]);
         return;
     }
@@ -283,4 +287,19 @@ function oa_sync_feed(int $id): void
         }
     }
     oa_q('UPDATE oa_ical_feeds SET error = NULL, last_sync = ?, blocked = ? WHERE id = ?', [oa_now(), $n, $id]);
+}
+
+/** Creates the demo owner and one inactive sample property the first time. */
+function oa_test_owner(): void
+{
+    $u = oa_one('SELECT id, role FROM users WHERE mobile LIKE ?', ['%' . OA_TEST_MOBILE]);
+    if ($u && $u['role'] !== 'owner') return; // number belongs to someone else: do nothing
+    $uid = $u ? (int) $u['id'] : oa_insert('users', ['role' => 'owner', 'name' => 'TripInStays Test Owner', 'email' => 'test-owner@tripinstays.com', 'mobile' => OA_TEST_MOBILE,
+        'is_verified' => 1, 'is_active' => 1, 'created_at' => oa_now()]);
+    if (oa_one('SELECT id FROM properties WHERE owner_id = ?', [$uid])) return;
+    $type = oa_one('SELECT id FROM property_types ORDER BY id LIMIT 1');
+    $city = oa_one('SELECT id FROM cities ORDER BY id LIMIT 1');
+    if (!$type || !$city) return;
+    oa_insert('properties', ['owner_id' => $uid, 'property_type_id' => $type['id'], 'city_id' => $city['id'], 'title' => 'Test Villa (demo, not public)', 'slug' => 'tis-test-owner-demo-villa',
+        'price_per_night' => 8000, 'bedrooms' => 3, 'max_guests' => 8, 'status' => 'inactive', 'created_at' => oa_now()]);
 }

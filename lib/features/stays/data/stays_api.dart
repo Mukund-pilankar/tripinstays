@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../core/api/http_api.dart';
 import '../domain/stays.dart';
 
 /// Phase 2.2 endpoints (docs/api-phase2.md, "Stays and guests"). PDFs are generated server side.
@@ -102,7 +104,49 @@ class MockStaysApi implements StaysApi {
       ]);
 }
 
-final staysApiProvider = Provider<StaysApi>((_) => MockStaysApi());
+/// Bookings and payments from the backend; documents, forms and pre-arrival still use sample data.
+class HttpStaysApi extends MockStaysApi {
+  @override
+  Future<List<Booking>> bookings() async {
+    final rows = await Http.call('GET', '/bookings') as List;
+    return [
+      for (final b in rows)
+        () {
+          final d = b['data_json'] is String ? jsonDecode(b['data_json']) as Map : const {};
+          final r = (d['rate'] ?? const {}) as Map;
+          int n(Object? v) => (v as num?)?.toInt() ?? 0;
+          return Booking(id: b['id'], propertyId: b['property_id'], guestId: b['guest_id'] ?? '', guestName: b['guest_name'] ?? d['guestName'] ?? 'Guest',
+              unit: b['unit'], checkIn: DateTime.parse(b['check_in']), checkOut: DateTime.parse(b['check_out']),
+              status: BookingStatus.values.where((s) => s.name == b['status']).firstOrNull ?? BookingStatus.tentative,
+              rate: RateBreakdown(roomRent: n(r['roomRent']), extraPerson: n(r['extraPerson']), food: n(r['food']), addOns: n(r['addOns']), discount: n(r['discount']), taxes: n(r['taxes'])),
+              payments: [for (final p in (b['payments'] ?? const []) as List) Payment(n(p['amount']), DateTime.parse(p['at']), PayMode.values.byName(p['mode']), isRefund: p['is_refund'] == 1)]);
+        }(),
+    ];
+  }
+
+  @override
+  Future<Booking> saveBooking(Booking b) async {
+    final exists = (await bookings()).any((x) => x.id == b.id);
+    if (exists) {
+      await Http.call('PATCH', '/bookings/${b.id}', {'status': b.status.name});
+    } else {
+      await Http.call('POST', '/bookings', {
+        'propertyId': b.propertyId, 'checkIn': b.checkIn.toIso8601String().substring(0, 10), 'checkOut': b.checkOut.toIso8601String().substring(0, 10),
+        'status': b.status.name, 'leadId': b.leadId, 'guestName': b.guestName, 'guest': {'name': b.guestName, 'phone': b.guestId},
+        'rate': {'roomRent': b.rate.roomRent},
+      });
+    }
+    return b;
+  }
+
+  @override
+  Future<Booking> addPayment(String id, Payment p) async {
+    await Http.call('POST', '/bookings/$id/payments', {'amount': p.amount, 'mode': p.mode.name, 'reference': p.reference, 'isRefund': p.isRefund});
+    return (await bookings()).firstWhere((b) => b.id == id);
+  }
+}
+
+final staysApiProvider = Provider<StaysApi>((_) => useRealApi ? HttpStaysApi() : MockStaysApi());
 final bookingsProvider = FutureProvider((ref) => ref.watch(staysApiProvider).bookings());
 final invoicesProvider = FutureProvider((ref) => ref.watch(staysApiProvider).invoices());
 final preArrivalProvider = FutureProvider((ref) => ref.watch(staysApiProvider).preArrival());

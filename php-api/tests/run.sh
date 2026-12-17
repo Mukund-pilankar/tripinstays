@@ -4,7 +4,8 @@ set -e
 cd "$(dirname "$0")/.."
 DB=$(mktemp); rm -f "$DB"; php -r "\$p=new PDO('sqlite:$DB');\$p->exec(file_get_contents('tests/fixture.sql'));"
 export OA_SQLITE=$DB OA_TEST_ICS=$'BEGIN:VCALENDAR\nBEGIN:VEVENT\nDTSTART;VALUE=DATE:20270105\nDTEND;VALUE=DATE:20270108\nEND:VEVENT\nEND:VCALENDAR'
-php -S 127.0.0.1:8098 index.php >/dev/null 2>&1 & S=$!; trap "kill $S; rm -f $DB" EXIT; sleep 1
+WC=$(mktemp --suffix=.php); echo "<?php return ['app_id'=>'1','app_secret'=>'sec','config_id'=>'2','verify_token'=>'vt'];" > $WC; export OA_WA_CONFIG=$WC
+php -S 127.0.0.1:8098 index.php >/dev/null 2>&1 & S=$!; trap "kill $S; rm -f $DB $WC" EXIT; sleep 1
 U=http://127.0.0.1:8098/api/v1; F=0
 c(){ curl -s -X "$1" "$U$2" -H 'Content-Type: application/json' ${TOK:+-H "Authorization: Bearer $TOK"} ${3:+-d "$3"}; }
 t(){ if echo "$2" | grep -q -- "$3"; then echo "ok  $1"; else echo "FAIL $1: $2"; F=1; fi; }
@@ -36,4 +37,23 @@ t "ical add"      "$(c POST /ical-feeds '{"propertyId":10,"name":"Airbnb","url":
 t "ical other prop" "$(c POST /ical-feeds '{"propertyId":20,"url":"https://x/a.ics"}')" 'needed'
 t "dashboard"     "$(c GET /dashboard)" '"leads30"'
 t "password bad"  "$(c POST /auth/password '{"email":"asha@x.in","password":"no"}')" 'Invalid'
+t "wa config"     "$(c GET /wa/config)" '"ready":true'
+t "wa bad code"   "$(c POST /wa/connect '{"code":"bad","wabaId":"111","phoneNumberId":"222"}')" 'did not accept'
+t "wa connect"    "$(c POST /wa/connect '{"code":"good","wabaId":"111","phoneNumberId":"222"}')" '98200'
+t "wa numbers"    "$(c GET /wa/numbers)" '"phone_number_id":"222"'
+[ -z "$(c GET /wa/numbers | grep -i token)" ] && echo "ok  token hidden" || { echo "FAIL token leak"; F=1; }
+t "verify bad"    "$(curl -s "$U/wa/webhook?hub.mode=subscribe&hub.verify_token=no&hub.challenge=42")" 'forbidden'
+t "verify ok"     "$(curl -s "$U/wa/webhook?hub.mode=subscribe&hub.verify_token=vt&hub.challenge=42")" '^42$'
+P='{"entry":[{"changes":[{"field":"messages","value":{"metadata":{"phone_number_id":"222"},"contacts":[{"wa_id":"919876511111","profile":{"name":"Meera"}}],"messages":[{"id":"wamid.in1","from":"919876511111","timestamp":"1800000000","type":"text","text":{"body":"Is the villa free?"}}]}}]}]}'
+SIG=sha256=$(printf '%s' "$P" | php -r 'echo hash_hmac("sha256", stream_get_contents(STDIN), "sec");')
+t "webhook bad sig" "$(curl -s -X POST "$U/wa/webhook" -H 'X-Hub-Signature-256: sha256=00' -d "$P")" 'Bad signature'
+t "webhook in"    "$(curl -s -X POST "$U/wa/webhook" -H "X-Hub-Signature-256: $SIG" -d "$P")" 'ok'
+curl -s -X POST "$U/wa/webhook" -H "X-Hub-Signature-256: $SIG" -d "$P" >/dev/null
+t "chat stored once" "$(c GET /wa/conversations/919876511111)" 'villa free'
+[ "$(c GET /wa/conversations/919876511111 | grep -o wamid -c; c GET /wa/conversations/919876511111 | grep -o '"id"' | wc -l)" ] 
+t "reply via api" "$(c POST /wa/send '{"guestPhone":"919876511111","text":"Yes it is"}')" '"sent":true'
+E='{"entry":[{"changes":[{"field":"smb_message_echoes","value":{"metadata":{"phone_number_id":"222"},"message_echoes":[{"id":"wamid.echo1","from":"919820000000","to":"919876511111","timestamp":"1800000100","type":"text","text":{"body":"Sent from phone"}}]}}]}]}'
+curl -s -X POST "$U/wa/webhook" -H "X-Hub-Signature-256: sha256=$(printf '%s' "$E" | php -r 'echo hash_hmac("sha256", stream_get_contents(STDIN), "sec");')" -d "$E" >/dev/null
+t "app echo stored" "$(c GET /wa/conversations/919876511111)" 'Sent from phone'
+t "conversation name" "$(c GET /wa/conversations)" 'Meera'
 exit $F

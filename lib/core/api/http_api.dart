@@ -61,9 +61,15 @@ class HttpApi extends MockApi {
   }
 
   @override
+  Future<List<WaNumber>> waNumbers() async => [
+        for (final n in await Http.call('GET', '/wa/numbers') as List)
+          WaNumber(id: '${n['id']}', displayPhone: n['display_phone'] ?? '', label: n['verified_name'] ?? 'WhatsApp', wabaId: '${n['waba_id']}'),
+      ];
+
+  @override
   Future<List<Conversation>> conversations() async => [
         for (final c in await Http.call('GET', '/wa/conversations') as List)
-          Conversation(id: '${c['guest_phone']}', numberId: '', guestName: c['guest_name'] ?? '${c['guest_phone']}', guestPhone: '${c['guest_phone']}', messages: [
+          Conversation(id: '${c['guest_phone']}', numberId: '${c['number_id'] ?? ''}', guestName: c['guest_name'] ?? '${c['guest_phone']}', guestPhone: '${c['guest_phone']}', messages: [
             for (final m in await Http.call('GET', '/wa/conversations/${c['guest_phone']}') as List)
               WaMessage(id: '${m['id']}', text: m['text'] ?? '', outgoing: num0(m['outgoing']) == 1, at: _dt(m['created_at']), status: m['status'] ?? 'sent'),
           ]),

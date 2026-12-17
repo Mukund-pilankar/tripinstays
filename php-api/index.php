@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib.php';
+require __DIR__ . '/wa.php';
 const OA_BOOKING_STATUSES = ['tentative', 'confirmed', 'checkedIn', 'checkedOut', 'cancelled', 'noShow'];
 
 header('Access-Control-Allow-Origin: *');
@@ -12,10 +13,12 @@ if ($method === 'OPTIONS') { http_response_code(204); return; }
 
 $path = '/' . trim((string) ($_GET['r'] ?? parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH)), '/');
 $path = preg_replace('#^.*?/api/v1#', '', $path);
-$body = json_decode((string) file_get_contents('php://input'), true) ?: $_POST;
+$GLOBALS['oa_raw_body'] = (string) file_get_contents('php://input');
+$body = json_decode($GLOBALS['oa_raw_body'], true) ?: $_POST;
 
 try {
     oa_migrate();
+    oa_wa_migrate();
     oa_route($method, $path, $body, $_GET);
 } catch (Throwable $e) {
     error_log('ownerapi: ' . $e->getMessage());
@@ -56,6 +59,7 @@ function oa_route(string $m, string $p, array $b, array $q): void
         return;
     }
     if ($m === 'GET' && $p === '/health') { oa_json(['ok' => true]); return; }
+    if (oa_wa_public($m, $p, $q)) return;
 
     $me = oa_auth($_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null));
     if (!$me) { oa_fail('Please log in again.', 401); return; }
@@ -96,21 +100,26 @@ function oa_route(string $m, string $p, array $b, array $q): void
         return;
     }
 
-    // ---- inbox (messages the owner logs or sends; WhatsApp API hookup later) ----
+    if (oa_wa_owner($m, $p, $b, $o)) return;
+
+    // ---- inbox: WhatsApp Business chats (webhook) plus messages the owner logs ----
     if ($m === 'GET' && $p === '/wa/conversations') {
-        oa_json(oa_all('SELECT guest_phone, MAX(guest_name) AS guest_name, MAX(created_at) AS last_at, COUNT(*) AS count FROM oa_messages WHERE owner_id = ? GROUP BY guest_phone ORDER BY last_at DESC', [$o]));
+        oa_json(oa_all('SELECT guest_phone, MAX(guest_name) AS guest_name, MAX(number_id) AS number_id, SUM(CASE WHEN outgoing = 0 THEN 1 ELSE 0 END) AS received, MAX(created_at) AS last_at, COUNT(*) AS count FROM oa_messages WHERE owner_id = ? GROUP BY guest_phone ORDER BY last_at DESC', [$o]));
         return;
     }
     if ($m === 'GET' && preg_match('#^/wa/conversations/(\d+)$#', $p, $x)) {
-        oa_json(oa_all('SELECT id, text, outgoing, status, created_at FROM oa_messages WHERE owner_id = ? AND guest_phone = ? ORDER BY id', [$o, $x[1]]));
+        oa_json(oa_all('SELECT id, text, outgoing, status, created_at FROM oa_messages WHERE owner_id = ? AND guest_phone = ? ORDER BY created_at, id', [$o, $x[1]]));
         return;
     }
     if ($m === 'POST' && $p === '/wa/send') {
-        $phone = oa_phone((string) ($b['guestPhone'] ?? ''));
+        $phone = preg_replace('/\D/', '', (string) ($b['guestPhone'] ?? ''));
         $text = trim((string) ($b['text'] ?? ''));
-        if (!$phone || $text === '') { oa_fail('Guest mobile and message are needed'); return; }
-        $id = oa_insert('oa_messages', ['owner_id' => $o, 'guest_phone' => $phone, 'guest_name' => $b['guestName'] ?? null, 'text' => $text, 'outgoing' => 1, 'status' => 'logged', 'created_at' => oa_now()]);
-        oa_json(['id' => $id, 'whatsappLink' => 'https://wa.me/91' . $phone . '?text=' . rawurlencode($text)]);
+        if (strlen($phone) < 10 || $text === '') { oa_fail('Guest mobile and message are needed'); return; }
+        [$waId, $err, $numId] = oa_wa_send($o, $phone, $text, isset($b['numberId']) ? (int) $b['numberId'] : null);
+        if ($err) { oa_fail($err, 422); return; }
+        $id = oa_insert('oa_messages', ['owner_id' => $o, 'number_id' => $numId, 'guest_phone' => $phone, 'guest_name' => $b['guestName'] ?? null, 'text' => $text, 'outgoing' => 1,
+            'status' => $waId ? 'sent' : 'logged', 'wa_id' => $waId, 'created_at' => oa_now()]);
+        oa_json(['id' => $id, 'sent' => (bool) $waId, 'whatsappLink' => $waId ? null : 'https://wa.me/' . (strlen($phone) === 10 ? '91' : '') . $phone . '?text=' . rawurlencode($text)]);
         return;
     }
 

@@ -55,9 +55,20 @@ const views = {
       + card(table(['Task', 'Due', 'Done'], ts.map((t) => `<tr><td>${esc(t.title)}</td><td>${esc(t.due ?? '')}</td><td><input class="form-check-input" type="checkbox" data-task="${esc(t.id)}" ${t.status === 'done' ? 'checked' : ''}></td></tr>`), 'No tasks yet'));
   },
   async messages() {
-    const cs = await api('/wa/conversations');
-    return card(`<h5>Send a WhatsApp message</h5><div class="oa-row"><input class="form-control" id="mp" placeholder="Guest mobile"><input class="form-control" id="mt" placeholder="Message">${btn('msend', 'Open in WhatsApp')}</div>`)
-      + card(table(['Guest', 'Messages', 'Last'], cs.map((c) => `<tr><td>${esc(c.guest_name || c.guest_phone)}<div class="small text-muted">${esc(c.guest_phone)}</div></td><td>${esc(c.count)}</td><td>${esc(c.last_at)}</td></tr>`), 'No messages yet'));
+    const [cfg, nums, cs] = await Promise.all([api('/wa/config'), api('/wa/numbers'), api('/wa/conversations')]);
+    const sel = new URLSearchParams(location.search).get('chat') || (cs[0] && cs[0].guest_phone) || '';
+    const thread = sel ? await api('/wa/conversations/' + encodeURIComponent(sel)) : [];
+    const connect = cfg.ready ? btn('waconnect', '<i class="bi bi-whatsapp"></i> Connect WhatsApp Business') : '<span class="text-muted small">WhatsApp connection is being set up by TripInStays.</span>';
+    return card(`<div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h5 class="m-0">Your WhatsApp numbers</h5>
+        <div class="small text-muted">Keep using the WhatsApp Business app on your phone. Chats also show here.</div></div>${nums.length < 5 ? connect : ''}</div>
+        ${nums.map((n) => `<div class="d-flex justify-content-between border-top mt-2 pt-2"><span><i class="bi bi-check-circle-fill text-success"></i> ${esc(n.display_phone || n.phone_number_id)} ${esc(n.verified_name ?? '')}</span>
+        <button class="op-btn op-btn-ghost op-btn-sm" data-unlink="${esc(n.id)}">Disconnect</button></div>`).join('')}<p id="wae" class="oa-err"></p>`)
+      + `<div class="row g-3"><div class="col-md-4">${card(cs.map((c) => `<a class="d-block py-2 border-bottom text-decoration-none ${c.guest_phone === sel ? 'fw-bold' : ''}" href="?chat=${encodeURIComponent(c.guest_phone)}">
+          ${esc(c.guest_name || c.guest_phone)}<div class="small text-muted">${esc(c.guest_phone)} · ${esc(c.last_at)}</div></a>`).join('') || '<span class="text-muted">No chats yet.</span>')}
+        ${card(`<div class="small mb-1">New chat</div><div class="oa-row"><input class="form-control" id="mp" placeholder="Guest mobile"></div>`)}</div>
+        <div class="col-md-8">${card(`<div style="max-height:55vh;overflow:auto" id="oaThread">${thread.map((m) => `<div class="d-flex ${m.outgoing == 1 ? 'justify-content-end' : ''} mb-2"><div class="p-2 rounded-3" style="max-width:75%;background:${m.outgoing == 1 ? '#DCE8F4' : '#fff'};border:1px solid #D5E0EC">
+          ${esc(m.text)}<div class="small text-muted text-end">${esc(m.created_at)} ${m.outgoing == 1 ? esc(m.status) : ''}</div></div></div>`).join('') || '<span class="text-muted">Pick a chat, or enter a mobile number to start one.</span>'}</div>
+          <div class="oa-row mt-2"><input class="form-control" id="mt" placeholder="Type a reply"><button type="button" class="op-btn op-btn-primary op-btn-sm" id="msend" data-to="${esc(sel)}">Send</button></div><p id="me" class="oa-err"></p>`)}</div></div>`;
   },
   async calendar() {
     const [fs, ps] = await Promise.all([api('/ical-feeds'), api('/properties')]);
@@ -93,8 +104,33 @@ async function render() {
   on('#tsave', () => api('/tasks', { method: 'POST', body: { title: $('#tt').value, due: $('#td').value || null } }).then(render));
   on('#csave', () => act('#ce', api('/ical-feeds', { method: 'POST', body: { propertyId: $('#cp').value, name: $('#cn').value || 'Calendar', url: $('#cu').value } })));
   on('#csync', () => api('/ical-feeds/sync', { method: 'POST' }).then(render));
-  on('#msend', async () => { const w = window.open('', '_blank'); const r = await api('/wa/send', { method: 'POST', body: { guestPhone: $('#mp').value, text: $('#mt').value } }); w.location = r.whatsappLink; render(); });
+  on('#msend', async () => {
+    const to = ($('#mp') && $('#mp').value) || $('#msend').dataset.to;
+    try { const r = await api('/wa/send', { method: 'POST', body: { guestPhone: to, text: $('#mt').value } }); if (r.whatsappLink) window.open(r.whatsappLink, '_blank'); history.replaceState(null, '', '?chat=' + encodeURIComponent(String(to).replace(/\D/g, ''))); render(); }
+    catch (x) { $('#me').textContent = x.message; }
+  });
+  const th = $('#oaThread'); if (th) th.scrollTop = th.scrollHeight;
+  document.querySelectorAll('[data-unlink]').forEach((b) => b.onclick = () => confirm('Disconnect this number from TripInStays? Your WhatsApp app keeps working.') && api('/wa/numbers/' + b.dataset.unlink, { method: 'DELETE' }).then(render));
+  on('#waconnect', waConnect);
   on('#csv', async () => { const t = await api('/reports/expenses.csv'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'expenses.csv'; a.click(); });
+}
+async function waConnect() {
+  const cfg = await api('/wa/config');
+  let session = {};
+  window.addEventListener('message', (ev) => {
+    if (!/facebook\.com$/.test(new URL(ev.origin).hostname)) return;
+    try { const d = JSON.parse(ev.data); if (d.type === 'WA_EMBEDDED_SIGNUP' && d.data) session = d.data; } catch (_) {}
+  });
+  await new Promise((res) => {
+    if (window.FB) return res();
+    window.fbAsyncInit = () => { FB.init({ appId: cfg.appId, autoLogAppEvents: true, xfbml: false, version: cfg.graphVersion }); res(); };
+    const sc = document.createElement('script'); sc.src = 'https://connect.facebook.net/en_US/sdk.js'; sc.async = true; sc.crossOrigin = 'anonymous'; document.body.appendChild(sc);
+  });
+  FB.login((resp) => {
+    const code = resp && resp.authResponse && resp.authResponse.code;
+    if (!code) { $('#wae').textContent = 'Signup was cancelled.'; return; }
+    setTimeout(() => api('/wa/connect', { method: 'POST', body: { code, wabaId: session.waba_id, phoneNumberId: session.phone_number_id } }).then(render, (x) => { $('#wae').textContent = x.message; }), 800);
+  }, { config_id: cfg.configId, response_type: 'code', override_default_response_type: true, extras: { setup: {}, featureType: 'whatsapp_business_app_onboarding', sessionInfoVersion: '3' } });
 }
 render();
 })();

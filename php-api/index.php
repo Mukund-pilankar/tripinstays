@@ -19,6 +19,7 @@ $body = json_decode($GLOBALS['oa_raw_body'], true) ?: $_POST;
 try {
     oa_migrate();
     oa_wa_migrate();
+    oa_fu_migrate();
     oa_route($method, $path, $body, $_GET);
 } catch (Throwable $e) {
     error_log('ownerapi: ' . $e->getMessage());
@@ -101,10 +102,13 @@ function oa_route(string $m, string $p, array $b, array $q): void
     }
 
     if (oa_wa_owner($m, $p, $b, $o)) return;
+    if (oa_fu_routes($m, $p, $b, $q, $o)) return;
 
     // ---- inbox: WhatsApp Business chats (webhook) plus messages the owner logs ----
     if ($m === 'GET' && $p === '/wa/conversations') {
-        oa_json(oa_all('SELECT guest_phone, MAX(guest_name) AS guest_name, MAX(number_id) AS number_id, SUM(CASE WHEN outgoing = 0 THEN 1 ELSE 0 END) AS received, MAX(created_at) AS last_at, COUNT(*) AS count FROM oa_messages WHERE owner_id = ? GROUP BY guest_phone ORDER BY last_at DESC', [$o]));
+        $rows = oa_all('SELECT guest_phone, MAX(guest_name) AS guest_name, MAX(number_id) AS number_id, SUM(CASE WHEN outgoing = 0 THEN 1 ELSE 0 END) AS received, MAX(created_at) AS last_at, COUNT(*) AS count FROM oa_messages WHERE owner_id = ? GROUP BY guest_phone ORDER BY last_at DESC', [$o]);
+        foreach ($rows as &$r) $r['lead_id'] = oa_lead_for($o, (string) $r['guest_phone']);
+        oa_json($rows);
         return;
     }
     if ($m === 'GET' && preg_match('#^/wa/conversations/(\d+)$#', $p, $x)) {

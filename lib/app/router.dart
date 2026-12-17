@@ -1,3 +1,4 @@
+import '../features/leads/presentation/followups.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../features/auth/presentation/login_screen.dart';
@@ -22,6 +23,7 @@ final routerProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/', builder: (_, __) => const HomeShell()),
+      GoRoute(path: '/followups', builder: (_, __) => const FollowUpsScreen()),
       GoRoute(path: '/chat/:id', builder: (_, s) => ChatScreen(conversationId: s.pathParameters['id']!)),
       GoRoute(path: '/whatsapp/numbers', builder: (_, __) => const NumbersScreen()),
       GoRoute(path: '/plans', builder: (_, __) => const PlansScreen()),

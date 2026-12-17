@@ -85,6 +85,7 @@ function oa_wa_public(string $m, string $p, array $q): bool
     $sig = (string) ($_SERVER['HTTP_X_HUB_SIGNATURE_256'] ?? '');
     if (oa_wa_cfg()['app_secret'] === '' || !hash_equals('sha256=' . hash_hmac('sha256', $raw, oa_wa_cfg()['app_secret']), $sig)) { oa_fail('Bad signature', 401); return true; }
     oa_wa_ingest(json_decode($raw, true) ?: []);
+    oa_run_followups();
     oa_json(['ok' => true]);
     return true;
 }
@@ -108,6 +109,7 @@ function oa_wa_ingest(array $payload): void
                 oa_insert('oa_messages', ['owner_id' => $num['owner_id'], 'number_id' => $num['id'], 'guest_phone' => $guest, 'guest_name' => $names[$guest] ?? null,
                     'text' => oa_wa_text($msg), 'outgoing' => $out ? 1 : 0, 'status' => $out ? 'sent' : 'received', 'wa_id' => (string) $msg['id'],
                     'created_at' => date('Y-m-d H:i:s', (int) ($msg['timestamp'] ?? time()))]);
+                if (!$out) oa_lead_from_chat((int) $num['owner_id'], $guest, $names[$guest] ?? null, null, oa_wa_text($msg));
             }
             foreach ($v['statuses'] ?? [] as $s) {
                 oa_q('UPDATE oa_messages SET status = ? WHERE wa_id = ?', [(string) $s['status'], (string) $s['id']]);
@@ -180,4 +182,77 @@ function oa_wa_send(int $o, string $guest, string $text, ?int $numberId): array
     $err = $r['error']['message'] ?? null;
     if (($r['error']['code'] ?? 0) == 131047) $err = 'More than 24 hours since the guest last wrote. Send from your WhatsApp Business app or use an approved template.';
     return [$r['messages'][0]['id'] ?? null, $err, (int) $num['id']];
+}
+
+// ---- WhatsApp chats -> leads (site's enquiries table) and follow-ups ----
+
+function oa_fu_migrate(): void
+{
+    $my = oa_db()->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql';
+    $id = $my ? 'INT UNSIGNED AUTO_INCREMENT PRIMARY KEY' : 'INTEGER PRIMARY KEY AUTOINCREMENT';
+    oa_db()->exec("CREATE TABLE IF NOT EXISTS oa_followups (id $id, owner_id INT NOT NULL, enquiry_id INT NOT NULL, due_at DATETIME NOT NULL, note VARCHAR(255) NULL, auto_text TEXT NULL, status VARCHAR(20) DEFAULT 'open', sent_at DATETIME NULL, created_at DATETIME NOT NULL)" . ($my ? ' ENGINE=InnoDB DEFAULT CHARSET=utf8mb4' : ''));
+}
+
+/** Lead id for this owner and guest number, or null. Matches on the last 10 digits. */
+function oa_lead_for(int $o, string $phone): ?int
+{
+    $r = oa_one('SELECT id FROM enquiries WHERE owner_id = ? AND guest_mobile LIKE ? ORDER BY id DESC LIMIT 1', [$o, '%' . substr($phone, -10)]);
+    return $r ? (int) $r['id'] : null;
+}
+
+/** Saves a chat as a lead in the site's enquiries table (shows in Enquiries too). */
+function oa_lead_from_chat(int $o, string $phone, ?string $name, ?int $propertyId, string $message = ''): ?int
+{
+    if ($id = oa_lead_for($o, $phone)) return $id;
+    $prop = $propertyId ? oa_one('SELECT id FROM properties WHERE id = ? AND owner_id = ?', [$propertyId, $o]) : oa_one('SELECT id FROM properties WHERE owner_id = ? ORDER BY id LIMIT 1', [$o]);
+    if (!$prop) return null;
+    return oa_insert('enquiries', ['property_id' => $prop['id'], 'owner_id' => $o, 'guest_name' => $name ?: ('WhatsApp ' . substr($phone, -10)), 'guest_mobile' => substr($phone, -10),
+        'message' => mb_substr($message, 0, 1000), 'source' => 'whatsapp', 'status' => 'new', 'otp_verified' => 1, 'contact_unlocked' => 1, 'created_at' => oa_now()]);
+}
+
+/** Sends due automatic follow-ups. Only inside WhatsApp's 24-hour window; otherwise asks the owner to follow up by hand. */
+function oa_run_followups(?int $owner = null): void
+{
+    $rows = oa_all("SELECT f.*, e.guest_mobile FROM oa_followups f JOIN enquiries e ON e.id = f.enquiry_id WHERE f.status = 'open' AND f.auto_text IS NOT NULL AND f.auto_text <> '' AND f.due_at <= ?" . ($owner ? ' AND f.owner_id = ' . (int) $owner : '') . ' LIMIT 50', [oa_now()]);
+    foreach ($rows as $f) {
+        $o = (int) $f['owner_id'];
+        $last = oa_one('SELECT guest_phone, MAX(created_at) AS at FROM oa_messages WHERE owner_id = ? AND outgoing = 0 AND guest_phone LIKE ? GROUP BY guest_phone ORDER BY at DESC LIMIT 1', [$o, '%' . substr((string) $f['guest_mobile'], -10)]);
+        if (!$last || strtotime((string) $last['at']) < time() - 86400 + 300) { oa_q("UPDATE oa_followups SET status = 'manual' WHERE id = ?", [$f['id']]); continue; }
+        [$waId, $err, $numId] = oa_wa_send($o, $last['guest_phone'], (string) $f['auto_text'], null);
+        if (!$waId) { oa_q("UPDATE oa_followups SET status = 'manual' WHERE id = ?", [$f['id']]); continue; }
+        oa_insert('oa_messages', ['owner_id' => $o, 'number_id' => $numId, 'guest_phone' => $last['guest_phone'], 'text' => $f['auto_text'], 'outgoing' => 1, 'status' => 'sent', 'wa_id' => $waId, 'created_at' => oa_now()]);
+        oa_q("UPDATE oa_followups SET status = 'sent', sent_at = ? WHERE id = ?", [oa_now(), $f['id']]);
+    }
+}
+
+function oa_fu_routes(string $m, string $p, array $b, array $q, int $o): bool
+{
+    if ($m === 'POST' && preg_match('#^/wa/conversations/(\d+)/lead$#', $p, $x)) {
+        $name = oa_one('SELECT MAX(guest_name) n, MIN(text) t FROM oa_messages WHERE owner_id = ? AND guest_phone = ?', [$o, $x[1]]);
+        $id = oa_lead_from_chat($o, $x[1], ($b['name'] ?? '') ?: ($name['n'] ?? null), isset($b['propertyId']) ? (int) $b['propertyId'] : null, (string) ($name['t'] ?? ''));
+        $id ? oa_json(['leadId' => $id], 201) : oa_fail('Add a property first, then save leads.');
+        return true;
+    }
+    if ($m === 'GET' && $p === '/followups') {
+        oa_run_followups($o);
+        $all = ($q['scope'] ?? '') === 'all';
+        oa_json(oa_all('SELECT f.id, f.enquiry_id, f.due_at, f.note, f.auto_text, f.status, f.sent_at, e.guest_name, e.guest_mobile, e.status AS lead_status FROM oa_followups f JOIN enquiries e ON e.id = f.enquiry_id WHERE f.owner_id = ?'
+            . ($all ? '' : " AND f.status IN ('open','manual')") . ' ORDER BY f.due_at LIMIT 500', [$o]));
+        return true;
+    }
+    if ($m === 'POST' && preg_match('#^/leads/(\d+)/followups$#', $p, $x)) {
+        if (!oa_one('SELECT id FROM enquiries WHERE id = ? AND owner_id = ?', [(int) $x[1], $o])) { oa_fail('Lead not found', 404); return true; }
+        $due = strtotime((string) ($b['dueAt'] ?? ''));
+        if (!$due) { oa_fail('Pick a follow-up date and time'); return true; }
+        $id = oa_insert('oa_followups', ['owner_id' => $o, 'enquiry_id' => (int) $x[1], 'due_at' => date('Y-m-d H:i:s', $due), 'note' => $b['note'] ?? null,
+            'auto_text' => trim((string) ($b['autoText'] ?? '')) ?: null, 'status' => 'open', 'created_at' => oa_now()]);
+        oa_json(['id' => $id], 201);
+        return true;
+    }
+    if ($m === 'PATCH' && preg_match('#^/followups/(\d+)$#', $p, $x)) {
+        oa_q('UPDATE oa_followups SET status = ? WHERE id = ? AND owner_id = ?', [($b['status'] ?? '') === 'open' ? 'open' : 'done', (int) $x[1], $o]);
+        oa_json(['ok' => true]);
+        return true;
+    }
+    return false;
 }

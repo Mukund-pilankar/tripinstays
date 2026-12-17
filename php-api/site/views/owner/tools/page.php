@@ -55,18 +55,30 @@ const views = {
       + card(table(['Task', 'Due', 'Done'], ts.map((t) => `<tr><td>${esc(t.title)}</td><td>${esc(t.due ?? '')}</td><td><input class="form-check-input" type="checkbox" data-task="${esc(t.id)}" ${t.status === 'done' ? 'checked' : ''}></td></tr>`), 'No tasks yet'));
   },
   async messages() {
-    const [cfg, nums, cs] = await Promise.all([api('/wa/config'), api('/wa/numbers'), api('/wa/conversations')]);
+    const [cfg, nums, cs, fus, leads] = await Promise.all([api('/wa/config'), api('/wa/numbers'), api('/wa/conversations'), api('/followups'), api('/leads')]);
     const sel = new URLSearchParams(location.search).get('chat') || (cs[0] && cs[0].guest_phone) || '';
     const thread = sel ? await api('/wa/conversations/' + encodeURIComponent(sel)) : [];
+    const conv = cs.find((c) => c.guest_phone === sel);
+    const lead = conv && conv.lead_id ? leads.find((l) => String(l.id) === String(conv.lead_id)) : null;
+    const now = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    const fuCard = card(`<h5>Follow-ups due</h5>` + table(['When', 'Guest', 'Note', 'Status', ''], fus.map((f) => `<tr class="${f.due_at <= now ? 'table-warning' : ''}"><td>${esc(f.due_at.slice(0, 16))}</td>
+        <td><a href="?chat=${encodeURIComponent('91' + String(f.guest_mobile).slice(-10))}">${esc(f.guest_name)}</a></td><td>${esc(f.note ?? '')}${f.auto_text ? `<div class="small text-muted">Auto: ${esc(f.auto_text)}</div>` : ''}</td>
+        <td>${f.status === 'manual' ? '<span class="op-badge op-badge-pending">Do it yourself (24h window closed)</span>' : 'Scheduled'}</td><td><button class="op-btn op-btn-outline op-btn-sm" data-fudone="${esc(f.id)}">Done</button></td></tr>`), 'Nothing due. Add follow-ups from a chat.'));
+    const leadBox = !sel ? '' : lead ? `<div class="border rounded-3 p-2 mb-2" style="background:#F3F7FB"><div class="oa-row"><strong>Lead #${esc(lead.id)}</strong>
+        <select class="form-select form-select-sm" id="lstat" style="max-width:150px">${['new', 'contacted', 'closed'].map((s) => `<option ${s === lead.status ? 'selected' : ''}>${s}</option>`).join('')}</select>
+        <input class="form-control form-control-sm" id="lnote" placeholder="Notes" value="${esc(lead.notes ?? '')}"><button class="op-btn op-btn-outline op-btn-sm" id="lsave" data-lead="${esc(lead.id)}">Save</button></div>
+        <div class="oa-row mt-2"><input class="form-control form-control-sm" type="datetime-local" id="fdue"><input class="form-control form-control-sm" id="fnote" placeholder="Follow-up note, e.g. call back">
+        <input class="form-control form-control-sm" id="fauto" placeholder="Optional auto WhatsApp message"><button class="op-btn op-btn-primary op-btn-sm" id="fadd" data-lead="${esc(lead.id)}">Add follow-up</button></div><p id="fe" class="oa-err"></p></div>`
+      : `<div class="mb-2">${btn('lmake', '<i class="bi bi-person-plus"></i> Save as lead')}<span id="le" class="oa-err ms-2"></span></div>`;
     const connect = cfg.ready ? btn('waconnect', '<i class="bi bi-whatsapp"></i> Connect WhatsApp Business') : '<span class="text-muted small">WhatsApp connection is being set up by TripInStays.</span>';
     return card(`<div class="d-flex flex-wrap justify-content-between align-items-center gap-2"><div><h5 class="m-0">Your WhatsApp numbers</h5>
         <div class="small text-muted">Keep using the WhatsApp Business app on your phone. Chats also show here.</div></div>${nums.length < 5 ? connect : ''}</div>
         ${nums.map((n) => `<div class="d-flex justify-content-between border-top mt-2 pt-2"><span><i class="bi bi-check-circle-fill text-success"></i> ${esc(n.display_phone || n.phone_number_id)} ${esc(n.verified_name ?? '')}</span>
         <button class="op-btn op-btn-ghost op-btn-sm" data-unlink="${esc(n.id)}">Disconnect</button></div>`).join('')}<p id="wae" class="oa-err"></p>`)
-      + `<div class="row g-3"><div class="col-md-4">${card(cs.map((c) => `<a class="d-block py-2 border-bottom text-decoration-none ${c.guest_phone === sel ? 'fw-bold' : ''}" href="?chat=${encodeURIComponent(c.guest_phone)}">
+      + fuCard + `<div class="row g-3"><div class="col-md-4">${card(cs.map((c) => `<a class="d-block py-2 border-bottom text-decoration-none ${c.guest_phone === sel ? 'fw-bold' : ''}" href="?chat=${encodeURIComponent(c.guest_phone)}">
           ${esc(c.guest_name || c.guest_phone)}<div class="small text-muted">${esc(c.guest_phone)} · ${esc(c.last_at)}</div></a>`).join('') || '<span class="text-muted">No chats yet.</span>')}
         ${card(`<div class="small mb-1">New chat</div><div class="oa-row"><input class="form-control" id="mp" placeholder="Guest mobile"></div>`)}</div>
-        <div class="col-md-8">${card(`<div style="max-height:55vh;overflow:auto" id="oaThread">${thread.map((m) => `<div class="d-flex ${m.outgoing == 1 ? 'justify-content-end' : ''} mb-2"><div class="p-2 rounded-3" style="max-width:75%;background:${m.outgoing == 1 ? '#DCE8F4' : '#fff'};border:1px solid #D5E0EC">
+        <div class="col-md-8">${card(`${leadBox}<div style="max-height:55vh;overflow:auto" id="oaThread">${thread.map((m) => `<div class="d-flex ${m.outgoing == 1 ? 'justify-content-end' : ''} mb-2"><div class="p-2 rounded-3" style="max-width:75%;background:${m.outgoing == 1 ? '#DCE8F4' : '#fff'};border:1px solid #D5E0EC">
           ${esc(m.text)}<div class="small text-muted text-end">${esc(m.created_at)} ${m.outgoing == 1 ? esc(m.status) : ''}</div></div></div>`).join('') || '<span class="text-muted">Pick a chat, or enter a mobile number to start one.</span>'}</div>
           <div class="oa-row mt-2"><input class="form-control" id="mt" placeholder="Type a reply"><button type="button" class="op-btn op-btn-primary op-btn-sm" id="msend" data-to="${esc(sel)}">Send</button></div><p id="me" class="oa-err"></p>`)}</div></div>`;
   },
@@ -112,6 +124,11 @@ async function render() {
   const th = $('#oaThread'); if (th) th.scrollTop = th.scrollHeight;
   document.querySelectorAll('[data-unlink]').forEach((b) => b.onclick = () => confirm('Disconnect this number from TripInStays? Your WhatsApp app keeps working.') && api('/wa/numbers/' + b.dataset.unlink, { method: 'DELETE' }).then(render));
   on('#waconnect', waConnect);
+  document.querySelectorAll('[data-fudone]').forEach((b) => b.onclick = () => api('/followups/' + b.dataset.fudone, { method: 'PATCH', body: { status: 'done' } }).then(render));
+  const chat = new URLSearchParams(location.search).get('chat') || ($('#msend') && $('#msend').dataset.to);
+  on('#lmake', () => api('/wa/conversations/' + encodeURIComponent(chat) + '/lead', { method: 'POST', body: {} }).then(render, (x) => { $('#le').textContent = x.message; }));
+  on('#lsave', () => api('/leads/' + $('#lsave').dataset.lead, { method: 'PATCH', body: { status: $('#lstat').value, notes: $('#lnote').value } }).then(render));
+  on('#fadd', () => api('/leads/' + $('#fadd').dataset.lead + '/followups', { method: 'POST', body: { dueAt: $('#fdue').value.replace('T', ' '), note: $('#fnote').value, autoText: $('#fauto').value } }).then(render, (x) => { $('#fe').textContent = x.message; }));
   on('#csv', async () => { const t = await api('/reports/expenses.csv'); const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([t], { type: 'text/csv' })); a.download = 'expenses.csv'; a.click(); });
 }
 async function waConnect() {

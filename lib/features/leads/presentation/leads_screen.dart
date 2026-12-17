@@ -7,6 +7,7 @@ import '../../experience/domain/experience.dart';
 import '../../guests/domain/guest.dart';
 import '../../phase2_providers.dart';
 import 'leads_providers.dart';
+import '../../../core/api/http_api.dart';
 
 class LeadsScreen extends ConsumerWidget {
   const LeadsScreen({super.key});
@@ -21,6 +22,8 @@ class LeadsScreen extends ConsumerWidget {
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('$e')),
         data: (leads) => ListView(children: [
+          if (useRealApi)
+            ListTile(leading: const Icon(Icons.alarm), title: const Text('Follow-ups due'), trailing: const Icon(Icons.chevron_right), onTap: () => context.push('/followups')),
           for (final l in leads)
             ListTile(
               title: Text(l.name),

@@ -56,4 +56,14 @@ E='{"entry":[{"changes":[{"field":"smb_message_echoes","value":{"metadata":{"pho
 curl -s -X POST "$U/wa/webhook" -H "X-Hub-Signature-256: sha256=$(printf '%s' "$E" | php -r 'echo hash_hmac("sha256", stream_get_contents(STDIN), "sec");')" -d "$E" >/dev/null
 t "app echo stored" "$(c GET /wa/conversations/919876511111)" 'Sent from phone'
 t "conversation name" "$(c GET /wa/conversations)" 'Meera'
+t "auto lead from chat" "$(c GET /leads)" 'Meera'
+t "chat linked to lead" "$(c GET /wa/conversations)" '"lead_id":'
+t "save chat as lead (existing)" "$(c POST /wa/conversations/919876511111/lead '{}')" '"leadId"'
+LID=$(c GET /wa/conversations | php -r 'foreach(json_decode(stream_get_contents(STDIN),true) as $r) if($r["guest_phone"]=="919876511111") echo $r["lead_id"];')
+t "lead notes"     "$(c PATCH /leads/$LID '{"status":"contacted","notes":"Wants 2 rooms"}')" 'ok'
+t "followup add"   "$(c POST /leads/$LID/followups '{"dueAt":"2020-01-01 10:00","note":"Call back","autoText":"Hi, still planning your stay?"}')" '"id"'
+t "auto follow-up sent in 24h window" "$(c GET '/followups?scope=all')" '"status":"sent"'
+t "followup add 2" "$(c POST /leads/$LID/followups '{"dueAt":"2099-01-01 10:00","note":"Later"}')" '"id"'
+t "followups list" "$(c GET /followups)" 'Later'
+t "followup done"  "$(c PATCH /followups/2 '{"status":"done"}')" 'ok'
 exit $F

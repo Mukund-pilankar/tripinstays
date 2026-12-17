@@ -2,6 +2,7 @@
 declare(strict_types=1);
 
 require __DIR__ . '/lib.php';
+const OA_BOOKING_STATUSES = ['tentative', 'confirmed', 'checkedIn', 'checkedOut', 'cancelled', 'noShow'];
 
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Headers: Authorization, Content-Type');
@@ -129,12 +130,12 @@ function oa_route(string $m, string $p, array $b, array $q): void
         $pid = isset($b['propertyId']) ? (int) $b['propertyId'] : null;
         if ($pid && !oa_one('SELECT id FROM properties WHERE id = ? AND owner_id = ?', [$pid, $o])) { oa_fail('Property not found', 404); return; }
         $clash = $pid ? oa_one("SELECT id FROM oa_bookings WHERE owner_id = ? AND property_id = ? AND status <> 'cancelled' AND check_in < ? AND check_out > ?", [$o, $pid, $co, $ci]) : null;
-        $id = oa_insert('oa_bookings', ['owner_id' => $o, 'property_id' => $pid, 'enquiry_id' => $b['leadId'] ?? null, 'guest_name' => trim((string) $b['guestName']), 'guest_phone' => oa_phone((string) ($b['guestPhone'] ?? '')) ?: null, 'check_in' => $ci, 'check_out' => $co, 'guests' => (int) ($b['guests'] ?? 1), 'amount' => (float) ($b['amount'] ?? 0), 'status' => 'confirmed', 'notes' => $b['notes'] ?? null, 'created_at' => oa_now()]);
+        $id = oa_insert('oa_bookings', ['owner_id' => $o, 'property_id' => $pid, 'enquiry_id' => $b['leadId'] ?? null, 'guest_name' => trim((string) $b['guestName']), 'guest_phone' => oa_phone((string) ($b['guestPhone'] ?? '')) ?: null, 'check_in' => $ci, 'check_out' => $co, 'guests' => (int) ($b['guests'] ?? 1), 'amount' => (float) ($b['amount'] ?? 0), 'status' => in_array($b['status'] ?? '', OA_BOOKING_STATUSES, true) ? $b['status'] : 'confirmed', 'notes' => $b['notes'] ?? null, 'created_at' => oa_now()]);
         oa_json(['id' => $id, 'overlapsBooking' => $clash ? (int) $clash['id'] : null], 201);
         return;
     }
     if ($m === 'PATCH' && preg_match('#^/bookings/(\d+)$#', $p, $x)) {
-        if (!in_array($b['status'] ?? '', ['confirmed', 'checked_in', 'checked_out', 'cancelled'], true)) { oa_fail('Unknown status'); return; }
+        if (!in_array($b['status'] ?? '', OA_BOOKING_STATUSES, true)) { oa_fail('Unknown status'); return; }
         $n = oa_q('UPDATE oa_bookings SET status = ? WHERE id = ? AND owner_id = ?', [$b['status'], (int) $x[1], $o])->rowCount();
         $n ? oa_json(['ok' => true]) : oa_fail('Booking not found', 404);
         return;
@@ -142,7 +143,7 @@ function oa_route(string $m, string $p, array $b, array $q): void
     if ($m === 'POST' && preg_match('#^/bookings/(\d+)/payments$#', $p, $x)) {
         if (!oa_one('SELECT id FROM oa_bookings WHERE id = ? AND owner_id = ?', [(int) $x[1], $o])) { oa_fail('Booking not found', 404); return; }
         $amt = (float) ($b['amount'] ?? 0);
-        if ($amt <= 0) { oa_fail('Amount must be more than 0'); return; }
+        if ($amt == 0.0) { oa_fail('Amount is needed'); return; }
         $id = oa_insert('oa_payments', ['owner_id' => $o, 'booking_id' => (int) $x[1], 'amount' => $amt, 'method' => (string) ($b['method'] ?? 'cash'), 'paid_on' => (string) ($b['date'] ?? date('Y-m-d')), 'note' => $b['note'] ?? null]);
         oa_json(['id' => $id], 201);
         return;

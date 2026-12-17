@@ -49,8 +49,8 @@ class HttpMoneyApi extends MockMoneyApi {
   @override
   Future<List<Expense>> expenses() async => [
         for (final e in await Http.call('GET', '/expenses') as List)
-          Expense(id: e['id'], propertyId: e['property_id'], category: ExpenseCategory.values.where((c) => c.name == e['category']).firstOrNull ?? ExpenseCategory.other,
-              amount: (e['amount'] as num).toInt(), date: DateTime.parse(e['date']), mode: e['mode'] ?? 'cash', note: e['note'] ?? '', receiptPhotoUrl: e['has_receipt'] == 1 ? 'stored' : null),
+          Expense(id: '${e['id']}', propertyId: '${e['property_id'] ?? ''}', category: ExpenseCategory.values.where((c) => c.name == e['category']).firstOrNull ?? ExpenseCategory.other,
+              amount: num0(e['amount']), date: DateTime.parse(e['date']), note: e['note'] ?? ''),
       ];
   @override
   Future<Expense> addExpense(Expense e) async {

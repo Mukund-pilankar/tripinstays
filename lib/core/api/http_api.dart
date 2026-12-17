@@ -1,9 +1,6 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
-import '../../features/guests/domain/guest.dart';
 import '../../features/leads/domain/lead.dart';
-import '../../features/plans/domain/add_on.dart';
-import '../../features/credits/domain/credits.dart';
 import '../../features/whatsapp/domain/whatsapp.dart';
 import 'mock_api.dart';
 
@@ -42,35 +39,33 @@ class Http {
 }
 
 DateTime _dt(Object? v) => DateTime.tryParse('$v')?.toLocal() ?? DateTime.now();
-T _enum<T extends Enum>(List<T> values, Object? name, T fallback) => values.where((e) => e.name == name).firstOrNull ?? fallback;
+int num0(Object? v) => v is num ? v.toInt() : (num.tryParse('${v ?? ''}') ?? 0).toInt();
 
-/// Real backend for the core data. Features the backend doesn't serve yet fall back to sample data.
+const _toLead = {'new': LeadStatus.fresh, 'contacted': LeadStatus.contacted, 'closed': LeadStatus.confirmed};
+const _fromLead = {LeadStatus.fresh: 'new', LeadStatus.contacted: 'contacted', LeadStatus.followUp: 'follow_up', LeadStatus.confirmed: 'booked', LeadStatus.lost: 'lost'};
+
+/// Live tripinstays.com owner API (PHP + MySQL). Features it doesn't serve yet fall back to sample data.
 class HttpApi extends MockApi {
   @override
   Future<List<Lead>> leads() async => [
         for (final l in await Http.call('GET', '/leads') as List)
-          Lead(id: l['id'], name: l['name'] ?? '', phone: l['phone'] ?? '', propertyId: l['property_id'] ?? '',
-              source: _enum(LeadSource.values, l['source'] == 'walk_in' ? 'walkIn' : l['source'], LeadSource.other),
-              status: _enum(LeadStatus.values, l['status'], LeadStatus.fresh), createdAt: _dt(l['created_at'])),
+          Lead(id: '${l['id']}', name: l['name'] ?? '', phone: l['phone'] ?? '', propertyId: '${l['property_id'] ?? ''}',
+              source: LeadSource.values.where((e) => e.name == l['source']).firstOrNull ?? LeadSource.other,
+              status: _toLead[l['status']] ?? LeadStatus.fresh, createdAt: _dt(l['created_at'])),
       ];
 
   @override
   Future<Lead> updateLeadStatus(String id, LeadStatus status) async {
-    await Http.call('PATCH', '/leads/$id', {'status': status.name});
+    await Http.call('PATCH', '/leads/$id', {'status': _fromLead[status]});
     return (await leads()).firstWhere((l) => l.id == id);
   }
 
   @override
-  Future<List<WaNumber>> waNumbers() async => [
-        for (final n in await Http.call('GET', '/wa/numbers') as List)
-          WaNumber(id: n['id'], displayPhone: n['display'] ?? '', label: n['display'] ?? 'Number', wabaId: n['waba_id'] ?? ''),
-      ];
-
-  @override
   Future<List<Conversation>> conversations() async => [
         for (final c in await Http.call('GET', '/wa/conversations') as List)
-          Conversation(id: c['id'], numberId: c['numberId'] ?? '', guestName: c['guestName'] ?? '', guestPhone: c['guestPhone'] ?? '', messages: [
-            for (final m in c['messages'] as List) WaMessage(id: m['id'], text: m['text'] ?? '', outgoing: m['outgoing'] == true, at: _dt(m['at']), status: m['status'] ?? 'sent'),
+          Conversation(id: '${c['guest_phone']}', numberId: '', guestName: c['guest_name'] ?? '${c['guest_phone']}', guestPhone: '${c['guest_phone']}', messages: [
+            for (final m in await Http.call('GET', '/wa/conversations/${c['guest_phone']}') as List)
+              WaMessage(id: '${m['id']}', text: m['text'] ?? '', outgoing: num0(m['outgoing']) == 1, at: _dt(m['created_at']), status: m['status'] ?? 'sent'),
           ]),
       ];
 
@@ -79,53 +74,12 @@ class HttpApi extends MockApi {
     await Http.call('POST', '/wa/send', {'guestPhone': id, 'text': text});
     return (await conversations()).firstWhere((c) => c.id == id);
   }
-
-  @override
-  Future<List<AddOn>> addOns() async {
-    final names = {AddOnIds.engage: 'Engage', AddOnIds.grow: 'Grow', AddOnIds.managed: 'Managed'};
-    final sample = {for (final a in await super.addOns()) a.id: a};
-    return [
-      for (final a in await Http.call('GET', '/addons') as List)
-        AddOn(id: a['id'], name: names[a['id']] ?? a['id'], monthlyPriceInr: a['monthlyPriceInr'], features: sample[a['id']]?.features ?? const [], monthlyCredits: sample[a['id']]?.monthlyCredits ?? 0),
-    ];
-  }
-
-  @override
-  Future<String> purchaseLink({String? addOnId, String? creditPackId}) async =>
-      (await Http.call('POST', '/purchases', {if (addOnId != null) 'addOnId': addOnId, if (creditPackId != null) 'creditPackId': creditPackId}))['paymentLink'];
-
-  @override
-  Future<List<Guest>> guests() async => [
-        for (final g in await Http.call('GET', '/guests') as List)
-          () {
-            final d = g['data_json'] is String ? jsonDecode(g['data_json']) as Map : const {};
-            return Guest(id: g['id'], name: g['name'] ?? '', phone: g['phone'] ?? '', marketingOptIn: g['opt_in'] == 1, optInSource: g['opt_in_source'],
-                lifetimeStays: (d['lifetimeStays'] ?? 0) as int, tags: [for (final t in (d['tags'] ?? const []) as List) '$t']);
-          }(),
-      ];
-
-  @override
-  Future<Guest> upsertGuestFromLead(Lead lead) async {
-    final g = await Http.call('POST', '/guests/from-lead/${lead.id}');
-    return Guest(id: g['id'], name: g['name'], phone: g['phone']);
-  }
-
-  @override
-  Future<Guest> setOptIn(String id, bool optIn, String source) async {
-    await Http.call('POST', '/guests/$id/opt-in', {'optIn': optIn, 'source': source});
-    return (await guests()).firstWhere((g) => g.id == id);
-  }
-
-  @override
-  Future<CreditWallet> wallet() async => CreditWallet((await Http.call('GET', '/credits/wallet'))['balance'] as int, const []);
-
-  @override
-  Future<List<CreditPack>> creditPacks() async =>
-      [for (final p in await Http.call('GET', '/credits/packs') as List) CreditPack(p['id'], p['credits'], p['priceInr'])];
 }
 
 /// Owner login against the backend (phone OTP).
 class AuthApi {
+  static Future<void> password(String email, String pass) async =>
+      Http.token = (await Http.call('POST', '/auth/password', {'email': email, 'password': pass}))['token'];
   static Future<void> requestOtp(String phone) => Http.call('POST', '/auth/otp', {'phone': phone});
   static Future<void> verify(String phone, String code) async {
     final r = await Http.call('POST', '/auth/verify', {'phone': phone, 'code': code});

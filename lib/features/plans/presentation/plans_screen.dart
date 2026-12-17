@@ -1,6 +1,9 @@
 import 'package:tripinstays_owner/app/theme.dart';
 import 'package:flutter/material.dart';
 import '../../../core/api/api_service.dart';
+import '../../../core/api/http_api.dart';
+import 'package:intl/intl.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/widgets/async_list.dart';
 import '../../phase2_providers.dart';
 import '../domain/add_on.dart';
@@ -15,23 +18,52 @@ class PlansScreen extends StatelessWidget {
         builder: (context, ref, addOns) {
           final allFeatures = {for (final a in addOns) ...a.features}.toList();
           return ListView(padding: const EdgeInsets.all(12), children: [
-            Text('Base plans', style: Theme.of(context).textTheme.titleMedium),
-            const ListTile(title: Text('Free'), subtitle: Text('1 property, leads CRM')),
-            const ListTile(title: Text('Pro'), subtitle: Text('WhatsApp inbox, quick replies, calendar')),
-            const ListTile(title: Text('Business'), subtitle: Text('Up to 5 numbers, team inbox, Premium Showcase')),
-            const Divider(),
+            if (useRealApi)
+              FutureBuilder<PlanStatus>(
+                future: PlanStatus.load(),
+                builder: (context, snap) {
+                  final st = snap.data;
+                  return BrandCard(
+                    child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                      Text('TripInStays Premium', style: Theme.of(context).textTheme.titleMedium),
+                      const SizedBox(height: 4),
+                      Text(st == null ? 'Checking…' : st.premium ? 'Active until ${st.expires == null ? '' : DateFormat('d MMM yyyy').format(st.expires!)}' : 'Not active. Premium listings rank higher and get more enquiries.'),
+                      const SizedBox(height: 8),
+                      if (st != null)
+                        OutlinedButton(onPressed: () => launchUrl(Uri.parse(st.manageUrl), mode: LaunchMode.externalApplication), child: Text(st.premium ? 'Manage or renew' : 'Get Premium')),
+                    ]),
+                  );
+                },
+              )
+            else ...[
+              Text('Base plans', style: Theme.of(context).textTheme.titleMedium),
+              const ListTile(title: Text('Free'), subtitle: Text('1 property, leads CRM')),
+              const ListTile(title: Text('Pro'), subtitle: Text('WhatsApp inbox, quick replies, calendar')),
+              const ListTile(title: Text('Business'), subtitle: Text('Up to 5 numbers, team inbox, Premium Showcase')),
+            ],
+            const SizedBox(height: 12),
             Text('Guest Engagement add-ons', style: Theme.of(context).textTheme.titleMedium),
             for (final a in addOns)
               Card(
                 child: ListTile(
                   title: Text('${humanize(a.name)} · ₹${a.monthlyPriceInr}/month'),
-                  subtitle: Text(a.features.join(' · ')),
+                  subtitle: Text([if (a.activeUntil != null) 'Active until ${DateFormat('d MMM').format(a.activeUntil!)}', a.features.join(' · ')].join('\n')),
                   trailing: FilledButton(
                     onPressed: () async {
-                      final link = await ref.read(apiProvider).purchaseLink(addOnId: a.id);
-                      if (context.mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Pay via $link')));
+                      final m = ScaffoldMessenger.of(context);
+                      try {
+                        final link = await ref.read(apiProvider).purchaseLink(addOnId: a.id);
+                        if (link.startsWith('http')) {
+                          await launchUrl(Uri.parse(link), mode: LaunchMode.externalApplication);
+                        } else {
+                          m.showSnackBar(SnackBar(content: Text('Pay via $link')));
+                        }
+                        ref.invalidate(addOnsProvider);
+                      } catch (e) {
+                        m.showSnackBar(SnackBar(content: Text('$e')));
+                      }
                     },
-                    child: const Text('Buy'),
+                    child: Text(a.activeUntil != null ? 'Extend' : 'Buy'),
                   ),
                 ),
               ),

@@ -1,3 +1,5 @@
+import '../../../core/api/http_api.dart';
+import '../../../core/api/live_records.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../experience/domain/experience.dart';
 import '../domain/food.dart';
@@ -39,6 +41,6 @@ class MockFoodApi implements FoodApi {
   }
 }
 
-final foodApiProvider = Provider<FoodApi>((_) => MockFoodApi());
+final foodApiProvider = Provider<FoodApi>((_) => useRealApi ? HttpFoodApi() : MockFoodApi());
 final menuProvider = FutureProvider((ref) => ref.watch(foodApiProvider).menu());
 final stockProvider = FutureProvider((ref) => ref.watch(foodApiProvider).stock());

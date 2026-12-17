@@ -12,6 +12,7 @@ class GuideStep {
 /// The owner's main flow, shown once on first launch and any time from More > How to use the app.
 const guideSteps = [
   GuideStep(Icons.waving_hand, 'Welcome to TripInStays Owner', 'Manage enquiries, WhatsApp chats, bookings and money in one place. TripInStays never takes a booking fee or commission.'),
+  GuideStep(Icons.villa, 'Add your properties', 'Open More > My properties to add each property with photos, amenities, rules and price. New listings go live on tripinstays.com after a quick approval.'),
   GuideStep(Icons.chat, 'Connect your WhatsApp Business', 'In the web owner panel, open Messages and tap Connect WhatsApp Business. Keep using the WhatsApp Business app on your phone. Chats also show in Inbox here.'),
   GuideStep(Icons.person_add_alt_1, 'Every chat becomes a lead', 'A new guest who messages you is saved as a lead automatically. For older chats, open the chat and tap the person icon to save it as a lead.'),
   GuideStep(Icons.alarm, 'Never miss a follow-up', 'Set a follow-up date with a note and an optional auto WhatsApp message. See everything due under Leads > Follow-ups due.'),

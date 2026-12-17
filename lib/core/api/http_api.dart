@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'package:http/http.dart' as http;
 import '../../features/leads/domain/lead.dart';
+import '../../features/plans/domain/add_on.dart';
+import '../../features/templates/domain/template.dart';
 import '../../features/whatsapp/domain/whatsapp.dart';
 import 'mock_api.dart';
 
@@ -19,7 +21,7 @@ class ApiException implements Exception {
         'window_closed' => '24-hour window closed: send an approved template',
         'overlap' => 'These dates overlap another booking',
         'plan_limit' => 'Free plan limit reached',
-        _ => 'Request failed ($code)',
+        _ => code.length > 12 ? code : 'Request failed ($code)',
       };
 }
 
@@ -33,6 +35,18 @@ class Http {
       ..body = body == null ? '' : jsonEncode(body);
     final res = await http.Response.fromStream(await r.send().timeout(const Duration(seconds: 20)));
     final data = res.body.isEmpty ? null : (res.headers['content-type']?.contains('json') ?? false) ? jsonDecode(res.body) : res.body;
+    if (res.statusCode >= 400) throw ApiException(res.statusCode, data is Map ? '${data['error']}' : '${res.statusCode}');
+    return data;
+  }
+
+  /// Multipart upload of files under one field name (for property photos).
+  static Future<dynamic> upload(String path, String field, List<(String, List<int>)> files) async {
+    final r = http.MultipartRequest('POST', Uri.parse('$apiBase/api/v1$path'))..headers.addAll({if (token != null) 'Authorization': 'Bearer $token'});
+    for (final (name, bytes) in files) {
+      r.files.add(http.MultipartFile.fromBytes(field, bytes, filename: name));
+    }
+    final res = await http.Response.fromStream(await r.send().timeout(const Duration(seconds: 120)));
+    final data = res.body.isEmpty ? null : jsonDecode(res.body);
     if (res.statusCode >= 400) throw ApiException(res.statusCode, data is Map ? '${data['error']}' : '${res.statusCode}');
     return data;
   }
@@ -58,6 +72,37 @@ class HttpApi extends MockApi {
   Future<Lead> updateLeadStatus(String id, LeadStatus status) async {
     await Http.call('PATCH', '/leads/$id', {'status': _fromLead[status]});
     return (await leads()).firstWhere((l) => l.id == id);
+  }
+
+  @override
+  Future<List<WaTemplate>> templates() async => [
+        for (final t in await Http.call('GET', '/wa/templates') as List)
+          WaTemplate(id: '${t['id']}', name: '${t['name']}', numberId: '${t['numberId']}', language: '${t['language']}', body: '${t['body']}',
+              status: TemplateStatus.values.where((s) => s.name == t['status']).firstOrNull ?? TemplateStatus.pending,
+              category: TemplateCategory.values.where((c) => c.name == t['category']).firstOrNull ?? TemplateCategory.utility),
+      ];
+
+  @override
+  Future<WaTemplate> submitTemplate(WaTemplate t) async {
+    final r = await Http.call('POST', '/wa/templates', {'name': t.name, 'body': t.body, 'language': t.language, 'category': t.category.name});
+    return WaTemplate(id: '${r['id']}', name: t.name, numberId: t.numberId, language: t.language, body: t.body, category: t.category, status: TemplateStatus.pending);
+  }
+
+  @override
+  Future<List<AddOn>> addOns() async {
+    final sample = {for (final a in await super.addOns()) a.id: a};
+    final r = await Http.call('GET', '/plans');
+    return [
+      for (final a in r['addons'] as List)
+        AddOn(id: a['id'], name: a['name'], monthlyPriceInr: num0(a['monthlyPriceInr']), features: sample[a['id']]?.features ?? const [],
+            monthlyCredits: sample[a['id']]?.monthlyCredits ?? 0, activeUntil: a['activeUntil'] == null ? null : DateTime.tryParse('${a['activeUntil']}')),
+    ];
+  }
+
+  @override
+  Future<String> purchaseLink({String? addOnId, String? creditPackId}) async {
+    if (addOnId == null) throw ApiException(400, 'Message credit packs are coming soon');
+    return '${(await Http.call('POST', '/purchases', {'addOnId': addOnId}))['paymentLink']}';
   }
 
   @override
@@ -90,5 +135,18 @@ class AuthApi {
   static Future<void> verify(String phone, String code) async {
     final r = await Http.call('POST', '/auth/verify', {'phone': phone, 'code': code});
     Http.token = r['token'];
+  }
+}
+
+/// TripInStays Premium status (the site's own yearly subscription) for the Plans screen.
+class PlanStatus {
+  final bool premium;
+  final DateTime? expires;
+  final String manageUrl;
+  const PlanStatus(this.premium, this.expires, this.manageUrl);
+  static Future<PlanStatus> load() async {
+    final r = (await Http.call('GET', '/plans'))['premium'];
+    final url = '${r['manageUrl']}';
+    return PlanStatus(r['active'] == true, DateTime.tryParse('${r['expires']}'), url.startsWith('http') ? url : 'https://tripinstays.com/owner/subscription');
   }
 }

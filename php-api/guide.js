@@ -2,6 +2,7 @@
 (function () {
   var steps = [
     ['bi-emoji-smile', 'Welcome to your owner panel', 'Manage enquiries, WhatsApp chats, bookings and money in one place. TripInStays never takes a booking fee or commission.'],
+    ['bi-buildings', 'Add your properties', 'Open <b>Properties</b> to add each listing with photos, amenities, rules and price. You can also do this from the TripInStays Owner app. New listings go live after a quick approval.'],
     ['bi-whatsapp', 'Connect your WhatsApp Business', 'Open <b>Messages</b> and click <b>Connect WhatsApp Business</b>. Keep using the WhatsApp Business app on your phone; chats also show here and in the TripInStays Owner app.'],
     ['bi-person-plus', 'Every chat becomes a lead', 'A new guest who messages you is saved as a lead automatically and also appears in <b>Enquiries</b>. For older chats, click <b>Save as lead</b>.'],
     ['bi-alarm', 'Never miss a follow-up', 'Inside a chat, set the lead status, notes and a follow-up date with an optional automatic WhatsApp message. Due follow-ups show at the top of Messages.'],

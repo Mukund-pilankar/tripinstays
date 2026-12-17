@@ -67,6 +67,7 @@ function oa_wa_fake(string $method, string $path, array $params): array
 {
     if (str_contains($path, 'oauth/access_token')) return ($params['code'] ?? '') === 'good' ? ['access_token' => 'TOKEN123'] : ['error' => ['message' => 'bad code']];
     if (str_contains($path, 'subscribed_apps')) return ['success' => true];
+    if (str_ends_with($path, '/message_templates')) return $method === 'GET' ? ['data' => [['id' => 'tp1', 'name' => 'stay_offer', 'language' => 'en', 'status' => 'APPROVED', 'category' => 'MARKETING', 'components' => [['type' => 'BODY', 'text' => 'Hi {{1}}, 10% off this month!']]]]] : ['id' => 'tp2', 'status' => 'PENDING'];
     if (str_ends_with($path, '/messages')) return ['messages' => [['id' => 'wamid.out1']]];
     return ['display_phone_number' => '+91 98200 00000', 'verified_name' => 'Sea View Villa'];
 }

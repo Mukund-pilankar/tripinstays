@@ -4,7 +4,8 @@ class AddOn {
   final int monthlyPriceInr;
   final List<String> features;
   final int monthlyCredits;
-  const AddOn({required this.id, required this.name, required this.monthlyPriceInr, required this.features, this.monthlyCredits = 0});
+  final DateTime? activeUntil;
+  const AddOn({required this.id, required this.name, required this.monthlyPriceInr, required this.features, this.monthlyCredits = 0, this.activeUntil});
 }
 
 class AddOnIds {

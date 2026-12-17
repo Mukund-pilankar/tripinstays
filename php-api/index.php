@@ -3,6 +3,8 @@ declare(strict_types=1);
 
 require __DIR__ . '/lib.php';
 require __DIR__ . '/wa.php';
+require __DIR__ . '/more.php';
+require __DIR__ . '/properties.php';
 /** Demo login for the TripInStays team: fixed OTP for this one number only. Its listing stays inactive (never public). */
 const OA_TEST_MOBILE = '9999900001';
 const OA_TEST_OTP = '246810';
@@ -23,6 +25,7 @@ try {
     oa_migrate();
     oa_wa_migrate();
     oa_fu_migrate();
+    oa_more_migrate();
     oa_route($method, $path, $body, $_GET);
 } catch (Throwable $e) {
     error_log('ownerapi: ' . $e->getMessage());
@@ -65,6 +68,7 @@ function oa_route(string $m, string $p, array $b, array $q): void
     }
     if ($m === 'GET' && $p === '/health') { oa_json(['ok' => true]); return; }
     if (oa_wa_public($m, $p, $q)) return;
+    if (oa_pay_public($m, $p, $b, $q)) return;
 
     $me = oa_auth($_SERVER['HTTP_AUTHORIZATION'] ?? ($_SERVER['REDIRECT_HTTP_AUTHORIZATION'] ?? null));
     if (!$me) { oa_fail('Please log in again.', 401); return; }
@@ -73,7 +77,9 @@ function oa_route(string $m, string $p, array $b, array $q): void
     // ---- profile & properties ----
     if ($m === 'GET' && $p === '/me') { oa_json(oa_session($o, false)); return; }
     if ($m === 'GET' && $p === '/properties') {
-        oa_json(oa_all('SELECT id, title AS name, slug, status, price_per_night, bedrooms, max_guests, is_premium, view_count, contact_unlock_count, whatsapp_click_count, call_click_count FROM properties WHERE owner_id = ? ORDER BY id DESC', [$o]));
+        $rows = oa_all('SELECT id, title AS name, slug, status, price_per_night, bedrooms, max_guests, is_premium, view_count, contact_unlock_count, whatsapp_click_count, call_click_count FROM properties WHERE owner_id = ? ORDER BY id DESC', [$o]);
+        foreach ($rows as &$r) { $im = oa_one('SELECT thumbnail_path, path FROM property_images WHERE property_id = ? ORDER BY is_primary DESC, sort_order LIMIT 1', [$r['id']]); $r['thumb'] = $im ? oa_img_url($im['thumbnail_path'] ?: $im['path']) : null; }
+        oa_json($rows);
         return;
     }
     if ($m === 'GET' && $p === '/dashboard') {
@@ -107,6 +113,8 @@ function oa_route(string $m, string $p, array $b, array $q): void
 
     if (oa_wa_owner($m, $p, $b, $o)) return;
     if (oa_fu_routes($m, $p, $b, $q, $o)) return;
+    if (oa_more_routes($m, $p, $b, $q, $o)) return;
+    if (oa_prop_routes($m, $p, $b, $o)) return;
 
     // ---- inbox: WhatsApp Business chats (webhook) plus messages the owner logs ----
     if ($m === 'GET' && $p === '/wa/conversations') {
@@ -202,16 +210,29 @@ function oa_route(string $m, string $p, array $b, array $q): void
         return;
     }
 
-    // ---- tasks ----
-    if ($m === 'GET' && $p === '/tasks') { oa_json(oa_all("SELECT * FROM oa_tasks WHERE owner_id = ? ORDER BY status = 'done', due", [$o])); return; }
+    // ---- tasks: same records the app's Operations screen uses ----
+    if ($m === 'GET' && $p === '/tasks') {
+        $ts = array_map(fn($t) => ['id' => $t['id'], 'title' => $t['title'] ?? '', 'kind' => $t['kind'] ?? 'housekeeping', 'due' => substr((string) ($t['due'] ?? ''), 0, 10),
+            'status' => ($t['status'] ?? 'open') === 'done' ? 'done' : 'open'], oa_records($o, 'ops_tasks'));
+        usort($ts, fn($a, $b) => [$a['status'] === 'done', $a['due']] <=> [$b['status'] === 'done', $b['due']]);
+        oa_json($ts);
+        return;
+    }
     if ($m === 'POST' && $p === '/tasks') {
         if (!trim((string) ($b['title'] ?? ''))) { oa_fail('Title is needed'); return; }
-        $id = oa_insert('oa_tasks', ['owner_id' => $o, 'property_id' => isset($b['propertyId']) ? (int) $b['propertyId'] : null, 'title' => trim((string) $b['title']), 'kind' => (string) ($b['kind'] ?? 'other'), 'due' => $b['due'] ?? null, 'status' => 'open', 'created_at' => oa_now()]);
+        $id = 't' . bin2hex(random_bytes(6));
+        $pid = (string) ($b['propertyId'] ?? (oa_one('SELECT id FROM properties WHERE owner_id = ? ORDER BY id LIMIT 1', [$o])['id'] ?? ''));
+        oa_record_put($o, 'ops_tasks', $id, ['title' => trim((string) $b['title']), 'propertyId' => $pid, 'kind' => (string) ($b['kind'] ?? 'housekeeping'),
+            'due' => date('c', strtotime((string) (($b['due'] ?? '') ?: '+1 day'))), 'status' => 'open', 'priority' => 'normal', 'checklist' => []]);
         oa_json(['id' => $id], 201);
         return;
     }
-    if ($m === 'PATCH' && preg_match('#^/tasks/(\d+)$#', $p, $x)) {
-        oa_q('UPDATE oa_tasks SET status = ? WHERE id = ? AND owner_id = ?', [($b['status'] ?? '') === 'done' ? 'done' : 'open', (int) $x[1], $o]);
+    if ($m === 'PATCH' && preg_match('#^/tasks/([\w.-]{1,80})$#', $p, $x)) {
+        $r = oa_one("SELECT data FROM oa_records WHERE owner_id = ? AND kind = 'ops_tasks' AND rid = ?", [$o, $x[1]]);
+        if (!$r) { oa_fail('Task not found', 404); return; }
+        $d = json_decode($r['data'], true);
+        $d['status'] = ($b['status'] ?? '') === 'done' ? 'done' : 'open';
+        oa_record_put($o, 'ops_tasks', $x[1], $d);
         oa_json(['ok' => true]);
         return;
     }
@@ -296,6 +317,7 @@ function oa_test_owner(): void
     if ($u && $u['role'] !== 'owner') return; // number belongs to someone else: do nothing
     $uid = $u ? (int) $u['id'] : oa_insert('users', ['role' => 'owner', 'name' => 'TripInStays Test Owner', 'email' => 'test-owner@tripinstays.com', 'mobile' => OA_TEST_MOBILE,
         'is_verified' => 1, 'is_active' => 1, 'created_at' => oa_now()]);
+    oa_seed_test_owner($uid);
     if (oa_one('SELECT id FROM properties WHERE owner_id = ?', [$uid])) return;
     $type = oa_one('SELECT id FROM property_types ORDER BY id LIMIT 1');
     $city = oa_one('SELECT id FROM cities ORDER BY id LIMIT 1');

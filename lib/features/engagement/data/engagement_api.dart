@@ -1,3 +1,5 @@
+import '../../../core/api/http_api.dart';
+import '../../../core/api/live_records.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../domain/engagement.dart';
 
@@ -100,7 +102,7 @@ class MockEngagementApi implements EngagementApi {
   }
 }
 
-final engagementApiProvider = Provider<EngagementApi>((_) => MockEngagementApi());
+final engagementApiProvider = Provider<EngagementApi>((_) => useRealApi ? HttpEngagementApi() : MockEngagementApi());
 final autoRepliesProvider = FutureProvider((ref) => ref.watch(engagementApiProvider).autoReplies());
 final followUpSequenceProvider = FutureProvider((ref) => ref.watch(engagementApiProvider).followUpSequence());
 final followUpStatesProvider = FutureProvider((ref) => ref.watch(engagementApiProvider).followUpStates());

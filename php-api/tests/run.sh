@@ -29,6 +29,7 @@ t "expense"       "$(c POST /expenses '{"category":"Cleaning","amount":1500,"dat
 t "pnl"           "$(c GET '/reports/pnl?month=2027-01')" '"profit":2500'
 t "csv"           "$(c GET /reports/expenses.csv)" 'Cleaning'
 t "task"          "$(c POST /tasks '{"title":"Deep clean","due":"2027-01-03"}')" '"id"'
+t "task list"     "$(c GET /tasks)" 'Deep clean'
 t "inbox send"    "$(c POST /wa/send '{"guestPhone":"9876500000","text":"Hi"}')" 'wa.me'
 t "conversations" "$(c GET /wa/conversations)" '9876500000'
 t "reviews"       "$(c GET /reviews)" 'Lovely'
@@ -66,7 +67,37 @@ t "auto follow-up sent in 24h window" "$(c GET '/followups?scope=all')" '"status
 t "followup add 2" "$(c POST /leads/$LID/followups '{"dueAt":"2099-01-01 10:00","note":"Later"}')" '"id"'
 t "followups list" "$(c GET /followups)" 'Later'
 t "followup done"  "$(c PATCH /followups/2 '{"status":"done"}')" 'ok'
+t "record put"    "$(curl -s -X PUT "$U/records/menu/m1" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOK" -d '{"name":"Poha","priceInr":80}')" 'ok'
+t "record list"   "$(c GET /records/menu)" 'Poha'
+t "record bad kind" "$(c GET /records/secrets)" 'Not found'
+t "templates from Meta" "$(c GET /wa/templates)" 'stay_offer'
+t "template submit" "$(c POST /wa/templates '{"name":"New offer","body":"Hi {{1}}","category":"marketing"}')" 'pending'
+curl -s -X PUT "$U/records/campaigns/c1" -H 'Content-Type: application/json' -H "Authorization: Bearer $TOK" -d '{"name":"Diwali","templateName":"stay_offer","variableCount":1,"status":"scheduled"}' >/dev/null
+t "campaign send" "$(c POST /campaigns/c1/send)" '"sent":1'
+t "plans"         "$(c GET /plans)" '"paymentsReady":true'
+PL=$(c POST /purchases '{"addOnId":"grow"}'); t "purchase link" "$PL" 'pay'
+PT=$(echo "$PL" | php -r 'preg_match("#pay/(\w+)#", json_decode(stream_get_contents(STDIN))->paymentLink, $m); echo $m[1];')
+t "pay page"      "$(curl -s $U/pay/$PT)" 'checkout.razorpay.com'
+OID=$(sqlite3 $DB "select order_id from oa_purchases limit 1" 2>/dev/null || php -r "\$p=new PDO('sqlite:$DB');echo \$p->query('select order_id from oa_purchases')->fetchColumn();")
+t "pay bad sig"   "$(curl -s -X POST $U/pay/verify -d "{\"razorpay_order_id\":\"$OID\",\"razorpay_payment_id\":\"pay_1\",\"razorpay_signature\":\"x\"}")" 'could not be verified'
+SG=$(php -r "echo hash_hmac('sha256', '$OID|pay_1', 'secret');")
+t "pay verify"    "$(curl -s -X POST $U/pay/verify -d "{\"razorpay_order_id\":\"$OID\",\"razorpay_payment_id\":\"pay_1\",\"razorpay_signature\":\"$SG\"}")" '"ok":true'
+t "addon active"  "$(c GET /plans)" '"activeUntil":"20'
 TOK= ; t "test owner otp" "$(c POST /auth/otp '{"phone":"9999900001"}')" '"sent":true'
 R2=$(c POST /auth/verify '{"phone":"9999900001","code":"246810"}'); t "test owner login" "$R2" '"token"'
-TOK=$(echo "$R2" | php -r 'echo json_decode(stream_get_contents(STDIN))->token;'); t "test owner property" "$(c GET /properties)" 'Test Villa'
+TOK=$(echo "$R2" | php -r 'echo json_decode(stream_get_contents(STDIN))->token;'); t "test owner property" "$(c GET /properties)" 'demo'
+t "test owner demo data" "$(c GET /properties)" 'Sunset Valley'
+t "demo leads"    "$(c GET /leads)" 'Priya Nair'
+t "demo bookings" "$(c GET /bookings)" 'Meera Pillai'
+t "demo chats"    "$(c GET /wa/conversations)" 'Ananya'
+t "property form" "$(c GET /property-form)" 'Wi-Fi'
+NP=$(c POST /properties '{"title":"Hill Top Stay","property_type_id":1,"city_id":1,"price_per_night":7000,"bedrooms":2,"amenity_ids":[1,2],"house_rules":"No loud music","video_url":"https://youtu.be/x"}'); t "add property" "$NP" '"status":"inactive"'
+NID=$(echo "$NP" | php -r 'echo json_decode(stream_get_contents(STDIN))->id;')
+t "property detail" "$(c GET /properties/$NID)" '"amenity_ids":\[1,2\]'
+t "video needs premium" "$(c GET /properties/$NID)" '"video_url":null'
+t "edit property" "$(c PATCH /properties/$NID '{"price_per_night":7500,"amenity_ids":[2]}')" '"price_per_night":7500'
+printf 'x' > /tmp/oa_img.jpg
+t "upload photo"  "$(curl -s -X POST $U/properties/$NID/images -H "Authorization: Bearer $TOK" -F "images[]=@/tmp/oa_img.jpg")" '"is_primary":1'
+t "duplicate title" "$(c POST /properties '{"title":"Hill Top Stay","property_type_id":1,"city_id":1}')" 'already exists'
+t "other owner property" "$(c PATCH /properties/10 '{"title":"x"}')" 'not found'
 exit $F
